@@ -1,0 +1,8 @@
+# The synthetic load test: plain Python, no ROS, plus numpy and pandas for
+# building one second of fleet data at a time.
+FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements-loadtest.txt ./
+RUN pip install --no-cache-dir -r requirements-loadtest.txt
+COPY load_test.py tables.py ./

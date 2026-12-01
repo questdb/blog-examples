@@ -1,0 +1,2 @@
+questdb==6.1.0
+roslibpy==2.1.0

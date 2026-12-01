@@ -1,0 +1,4 @@
+questdb==6.1.0
+numpy
+pandas
+pyarrow
