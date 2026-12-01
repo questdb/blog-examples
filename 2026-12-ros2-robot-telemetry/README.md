@@ -412,10 +412,16 @@ described in [Idle workers and CPU](#idle-workers-and-cpu), or QuestDB's CPU
 reads near full even at light load.
 
 Past that, the cost is the commits: every robot commits to every table each
-time it flushes. On an 8-vCPU QuestDB, a thousand robots flushing once a
-second was the limit, and the same thousand flushing every 10 seconds kept up
-easily. A few central writers, each committing many robots' data at once, go
-much further. The [load test](#load-test) measures both.
+time it flushes. On an 8-vCPU QuestDB, the direct path reached its limit at
+about a thousand robots flushing once a second, and the same thousand
+flushing every 10 seconds kept up easily.
+
+The rosbridge path goes much further, because a central writer turns many
+robots' data into one commit: four central writers carried 40,000 simulated
+robots before the disk ran out. A single `rosbridge_ingest.py` won't read that
+many robots on its own, so at that scale run several, each with its own
+`--robot` list for part of the fleet. The [load test](#load-test) measures
+both paths.
 
 ## Load test
 
@@ -561,7 +567,7 @@ seconds after 40 seconds of warm-up. Commits per second are measured, from
 | 1,000 | 1 s | 121,000 | 3,000 | about 4.7 cores | Creeping up: 15 to 24, and 43 to 61 on a rerun | 186 / 568 |
 | 1,000 | 10 s | 121,000 | 300 | about 3.3 cores | 0 | 502 / 1,312 |
 
-With central writers, the disk was the limit, with half of the CPU idle.
+With central writers, the disk was the limit, with most of the CPU idle.
 With one writer per robot, the commits were, at forty times fewer rows: a
 thousand robots flushing once a second make 3,000 small commits a second, and
 QuestDB's queue of pending commits grew slowly. Flushing every 10 seconds
