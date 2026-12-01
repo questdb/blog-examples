@@ -1,0 +1,138 @@
+name: ros2-questdb
+
+# Every robot container is one robot's computer. It runs its own ROS graph,
+# which never leaves the container, as on a real robot:
+# ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST keeps ROS from discovering the
+# other robots on the same network.
+x-robot: &robot
+  image: ros2-questdb/robot:jazzy
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  depends_on:
+    tables:
+      condition: service_completed_successfully
+
+x-robot-env: &robot-env
+  ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+  # lazy_connect: start collecting even if QuestDB is unreachable.
+  # sf_dir: keep unsent rows on the robot's disk until QuestDB acknowledges them.
+  QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;sf_dir=/var/lib/telemetry;"
+
+services:
+  questdb:
+    image: questdb/questdb:10.2.0
+    container_name: ros2-questdb-db
+    ports:
+      - "9000:9000" # Web Console, REST and QWP
+    environment:
+      QDB_TELEMETRY_ENABLED: "false"
+      # Rows from many robots arrive slightly out of timestamp order.
+      # Merge-append writes those commits without rewriting the partition.
+      QDB_CAIRO_O3_PARTITION_MERGE_APPEND_ENABLED: "true"
+    volumes:
+      - questdb-data:/var/lib/questdb
+    restart: unless-stopped
+
+  # Creates the tables once, then exits. The robots only write rows.
+  tables:
+    image: ros2-questdb/bridge-ingest
+    build:
+      context: .
+      dockerfile: Dockerfile.bridge
+    container_name: ros2-questdb-tables
+    command: python tables.py --conf "ws::addr=questdb:9000;"
+    depends_on: [questdb]
+
+  robot-01:
+    <<: *robot
+    container_name: ros2-questdb-robot-01
+    hostname: robot-01
+    command: ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    environment: *robot-env
+    ports: ["9091:9090"] # rosbridge
+    volumes: ["./bags/robot-01:/var/lib/rosbags"]
+
+  robot-02:
+    <<: *robot
+    container_name: ros2-questdb-robot-02
+    hostname: robot-02
+    command: ros2 launch robot.launch.py robot_id:=robot_02 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    environment: *robot-env
+    ports: ["9092:9090"]
+    volumes: ["./bags/robot-02:/var/lib/rosbags"]
+
+  robot-03:
+    <<: *robot
+    container_name: ros2-questdb-robot-03
+    hostname: robot-03
+    command: ros2 launch robot.launch.py robot_id:=robot_03 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    environment: *robot-env
+    ports: ["9093:9090"]
+    volumes: ["./bags/robot-03:/var/lib/rosbags"]
+
+  robot-04:
+    <<: *robot
+    container_name: ros2-questdb-robot-04
+    hostname: robot-04
+    command: ros2 launch robot.launch.py robot_id:=robot_04 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    environment: *robot-env
+    ports: ["9094:9090"]
+    volumes: ["./bags/robot-04:/var/lib/rosbags"]
+
+  robot-05:
+    <<: *robot
+    container_name: ros2-questdb-robot-05
+    hostname: robot-05
+    command: ros2 launch robot.launch.py robot_id:=robot_05 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    environment: *robot-env
+    ports: ["9095:9090"]
+    volumes: ["./bags/robot-05:/var/lib/rosbags"]
+
+  # The rosbridge path: one central process, with no ROS installed, that
+  # connects to every robot's rosbridge and writes the whole fleet.
+  bridge-ingest:
+    image: ros2-questdb/bridge-ingest
+    build:
+      context: .
+      dockerfile: Dockerfile.bridge
+    container_name: ros2-questdb-bridge-ingest
+    command: python rosbridge_ingest.py
+    environment:
+      ROBOTS: robot_01=robot-01:9090,robot_02=robot-02:9090,robot_03=robot-03:9090,robot_04=robot-04:9090,robot_05=robot-05:9090
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;"
+    depends_on:
+      tables:
+        condition: service_completed_successfully
+    profiles: [bridge]
+    restart: unless-stopped
+
+  # Fills a robot's gaps from its rosbag files. On a real fleet you'd copy
+  # each robot's finished files off the robot first; here ./bags/robot-0N is
+  # that robot's disk. See "Recovering a network drop" in the README.
+  backfill:
+    image: ros2-questdb/bridge-ingest
+    entrypoint: ["python", "rosbag_backfill.py"]
+    environment:
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;"
+    volumes:
+      - ./bags:/bags:ro
+    depends_on: [questdb]
+    profiles: [backfill]
+
+  # Synthetic fleet to find how much QuestDB can ingest. Writes load_ tables,
+  # never the robot_ ones. See "Load test" in the README.
+  load-test:
+    image: ros2-questdb/load-test
+    build:
+      context: .
+      dockerfile: Dockerfile.loadtest
+    environment:
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;"
+    depends_on: [questdb]
+    profiles: [loadtest]
+
+volumes:
+  questdb-data:
+    name: ros2-questdb-data

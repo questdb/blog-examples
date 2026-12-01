@@ -1,0 +1,80 @@
+<svg viewBox="0 0 960 566" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two ways to get ROS 2 telemetry into QuestDB. Native: every robot runs its ROS 2 graph and a native_ingest node that writes to QuestDB over QWP, so QuestDB sees one writer and one commit per second for each robot. rosbridge: every robot runs its ROS 2 graph and rosbridge; one central rosbridge_ingest script, plain Python with no ROS, reads every robot over WebSocket and writes to QuestDB over QWP, so QuestDB sees one writer and one commit per second for the whole fleet.">
+<rect x="0" y="0" width="960" height="566" rx="12" fill="#21222C"/>
+<defs><marker id="ip-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#D9D9D9"/></marker></defs>
+<text x="480" y="36" font-family="monospace" font-size="13" fill="#E289A4" text-anchor="middle" letter-spacing="2">NATIVE: AN INGESTER ON EVERY ROBOT</text>
+<rect x="24" y="56" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="89" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_01</text>
+<rect x="118" y="64" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="81" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="97" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,84 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="64" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="89" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">native_ingest</text>
+<rect x="24" y="128" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="161" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_02</text>
+<rect x="118" y="136" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="153" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="169" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,156 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="136" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="161" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">native_ingest</text>
+<rect x="24" y="200" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="233" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_03</text>
+<rect x="118" y="208" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="225" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="241" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,228 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="208" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="233" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">native_ingest</text>
+<path d="M448,84 H640 V140 H756" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<path d="M448,156 H756" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<path d="M448,228 H640 V172 H756" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<text x="544" y="76" font-family="monospace" font-size="12" fill="#E289A4" text-anchor="middle">QWP</text>
+<text x="544" y="148" font-family="monospace" font-size="12" fill="#E289A4" text-anchor="middle">QWP</text>
+<text x="544" y="220" font-family="monospace" font-size="12" fill="#E289A4" text-anchor="middle">QWP</text>
+<rect x="760" y="112" width="176" height="88" rx="10" fill="#2C2E3A" stroke="#E289A4" stroke-width="1.5"/>
+<text x="848" y="148" font-family="sans-serif" font-size="17" fill="#FFFFFF" text-anchor="middle">QuestDB</text>
+<text x="848" y="170" font-family="sans-serif" font-size="12" fill="#D9D9D9" text-anchor="middle">a writer and a commit</text>
+<text x="848" y="186" font-family="sans-serif" font-size="12" fill="#D9D9D9" text-anchor="middle">per robot, every second</text>
+<line x1="24" y1="286" x2="936" y2="286" stroke="#ffffff1f" stroke-width="1"/>
+<text x="480" y="322" font-family="monospace" font-size="13" fill="#E289A4" text-anchor="middle" letter-spacing="2">ROSBRIDGE: ONE CENTRAL INGESTER</text>
+<rect x="24" y="342" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="375" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_01</text>
+<rect x="118" y="350" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="367" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="383" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,370 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="350" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="375" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">rosbridge</text>
+<rect x="24" y="414" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="447" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_02</text>
+<rect x="118" y="422" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="439" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="455" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,442 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="422" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="447" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">rosbridge</text>
+<rect x="24" y="486" width="432" height="56" rx="10" fill="none" stroke="#8b90a8" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="40" y="519" font-family="monospace" font-size="13" fill="#D9D9D9" text-anchor="start">robot_03</text>
+<rect x="118" y="494" width="140" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="188" y="511" font-family="sans-serif" font-size="14" fill="#FFFFFF" text-anchor="middle">ROS 2 graph</text>
+<text x="188" y="527" font-family="monospace" font-size="11" fill="#D9D9D9" text-anchor="middle">/odom /imu /battery</text>
+<path d="M258,514 H288" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<rect x="292" y="494" width="156" height="40" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="370" y="519" font-family="monospace" font-size="14" fill="#FFFFFF" text-anchor="middle">rosbridge</text>
+<path d="M448,370 H536 V426 H562" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<path d="M448,442 H562" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<path d="M448,514 H536 V458 H562" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<text x="496" y="362" font-family="monospace" font-size="11" fill="#E289A4" text-anchor="middle">WebSocket</text>
+<text x="496" y="434" font-family="monospace" font-size="11" fill="#E289A4" text-anchor="middle">WebSocket</text>
+<text x="496" y="506" font-family="monospace" font-size="11" fill="#E289A4" text-anchor="middle">WebSocket</text>
+<rect x="566" y="406" width="154" height="72" rx="8" fill="#2C2E3A" stroke="#8b90a8" stroke-width="1.5"/>
+<text x="643" y="436" font-family="monospace" font-size="13" fill="#FFFFFF" text-anchor="middle">rosbridge_ingest</text>
+<text x="643" y="456" font-family="sans-serif" font-size="12" fill="#D9D9D9" text-anchor="middle">plain Python, no ROS</text>
+<path d="M720,442 H756" fill="none" stroke="#D9D9D9" stroke-width="2" marker-end="url(#ip-arrow)"/>
+<text x="738" y="434" font-family="monospace" font-size="12" fill="#E289A4" text-anchor="middle">QWP</text>
+<rect x="760" y="398" width="176" height="88" rx="10" fill="#2C2E3A" stroke="#E289A4" stroke-width="1.5"/>
+<text x="848" y="434" font-family="sans-serif" font-size="17" fill="#FFFFFF" text-anchor="middle">QuestDB</text>
+<text x="848" y="456" font-family="sans-serif" font-size="12" fill="#D9D9D9" text-anchor="middle">one writer and one commit</text>
+<text x="848" y="472" font-family="sans-serif" font-size="12" fill="#D9D9D9" text-anchor="middle">for the fleet, every second</text>
+</svg>

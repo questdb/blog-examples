@@ -1,0 +1,447 @@
+{
+ "formatName": "dexie",
+ "formatVersion": 1,
+ "data": {
+  "databaseName": "web-console",
+  "databaseVersion": 9,
+  "tables": [
+   {
+    "name": "buffers",
+    "schema": "++id,label,position,archived,archivedAt",
+    "rowCount": 1
+   }
+  ],
+  "data": [
+   {
+    "tableName": "buffers",
+    "inbound": true,
+    "rows": [
+     {
+      "label": "Robot fleet telemetry",
+      "value": "",
+      "position": 0,
+      "notebookViewState": {
+       "cells": [
+        {
+         "id": "2aa4ad99-9b7a-4b59-89c7-5c6548a69d8c",
+         "position": 0,
+         "value": "## Robot fleet telemetry\nFive warehouse robots publishing ROS 2 odometry (20 Hz), IMU (100 Hz) and battery (1 Hz) into QuestDB. `robot_03` has a failing wheel bearing and `robot_05` gets stuck every three minutes.",
+         "type": "markdown",
+         "topHeight": 86,
+         "topResized": true
+        },
+        {
+         "id": "e7fd3f29-4830-4270-a74d-ff966992f324",
+         "position": 1,
+         "value": "SELECT last(x) AS x,\n       CASE WHEN robot_id = 'robot_01' THEN last(y) END AS robot_01,\n       CASE WHEN robot_id = 'robot_02' THEN last(y) END AS robot_02,\n       CASE WHEN robot_id = 'robot_03' THEN last(y) END AS robot_03,\n       CASE WHEN robot_id = 'robot_04' THEN last(y) END AS robot_04,\n       CASE WHEN robot_id = 'robot_05' THEN last(y) END AS robot_05\nFROM robot_odom\nWHERE ts IN '$now-30s..$now'\nSAMPLE BY 1s",
+         "name": "Fleet map: where each robot was over the last 30 seconds (metres)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "1s",
+         "bottomHeight": 380,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "x",
+          "queries": [
+           {
+            "type": "scatter",
+            "yColumns": [
+             "robot_01",
+             "robot_02",
+             "robot_03",
+             "robot_04",
+             "robot_05"
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "id": "28fd3dc0-f822-4bd2-8e55-25b2f7282c3b",
+         "position": 2,
+         "value": "SELECT robot_id, round(percentage * 100, 1) AS battery_pct\nFROM robot_battery\nWHERE ts IN '$now-1m..$now'\nLATEST ON ts PARTITION BY robot_id\nORDER BY robot_id",
+         "name": "Battery now (%)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "2s",
+         "bottomHeight": 380,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "robot_id",
+          "queries": [
+           {
+            "type": "bar",
+            "yColumns": [
+             "battery_pct"
+            ],
+            "axis": "right"
+           }
+          ],
+          "rightAxis": {
+           "name": "%",
+           "min": 0,
+           "max": 100
+          }
+         }
+        },
+        {
+         "id": "ac6b968a-783b-4d03-9a1f-5966290ea683",
+         "position": 3,
+         "value": "SELECT ts, robot_id, stddev_samp(accel_z) AS vibration\nFROM robot_imu\nWHERE ts IN '$now-30m..$now'\nSAMPLE BY 10s",
+         "name": "Vibration over time: std dev of vertical acceleration (m/s\u00b2)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "5s",
+         "bottomHeight": 320,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "ts",
+          "queries": [
+           {
+            "type": "line",
+            "yColumns": [
+             "vibration"
+            ],
+            "partitionByColumn": "robot_id"
+           }
+          ]
+         }
+        },
+        {
+         "id": "9e352a0c-9b68-42b4-af0f-e9943fb27d9b",
+         "position": 4,
+         "value": "SELECT robot_id, round(stddev_samp(accel_z), 3) AS vibration\nFROM robot_imu\nWHERE ts IN '$now-1m..$now'\nGROUP BY robot_id\nORDER BY robot_id",
+         "name": "Vibration, last minute (m/s\u00b2)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "5s",
+         "bottomHeight": 320,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "robot_id",
+          "queries": [
+           {
+            "type": "bar",
+            "yColumns": [
+             "vibration"
+            ]
+           }
+          ]
+         }
+        },
+        {
+         "id": "7e84c5a3-f52e-425d-ad8d-e3736f0c2b6b",
+         "position": 5,
+         "value": "SELECT ts, robot_id, round(last(percentage) * 100, 1) AS battery_pct\nFROM robot_battery\nWHERE ts IN '$now-30m..$now'\nSAMPLE BY 10s",
+         "name": "Battery % per robot, last 30 minutes",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "5s",
+         "bottomHeight": 320,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "ts",
+          "queries": [
+           {
+            "type": "line",
+            "yColumns": [
+             "battery_pct"
+            ],
+            "partitionByColumn": "robot_id",
+            "axis": "right"
+           }
+          ],
+          "rightAxis": {
+           "name": "%",
+           "min": 0,
+           "max": 100
+          }
+         }
+        },
+        {
+         "id": "9fbea437-05f3-4caf-8849-585d06fac1ca",
+         "position": 6,
+         "value": "SELECT ts, robot_id, round(avg(current), 2) AS motor_current\nFROM robot_battery\nWHERE ts IN '$now-15m..$now'\nSAMPLE BY 5s",
+         "name": "Motor current (A), 5 s average: stalls at 12 A, charging below zero",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "5s",
+         "bottomHeight": 320,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "ts",
+          "queries": [
+           {
+            "type": "stepLine",
+            "yColumns": [
+             "motor_current"
+            ],
+            "partitionByColumn": "robot_id"
+           }
+          ]
+         }
+        },
+        {
+         "id": "093c2680-92de-4f0d-b27c-dcd63b3da77d",
+         "position": 7,
+         "value": "SELECT b.ts, b.robot_id, round(b.current, 1) AS current,\n       o.linear_vel, round(o.x, 2) AS x, round(o.y, 2) AS y\nFROM robot_battery b\nASOF JOIN robot_odom o ON (robot_id) TOLERANCE 1s\nWHERE b.ts IN '$now-30m..$now'\n  AND b.status = 'discharging'\n  AND b.current > 8\n  AND abs(o.linear_vel) < 0.01\nORDER BY b.ts DESC\nLIMIT 20",
+         "name": "Stalls: high current while not moving (ASOF JOIN)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "5s",
+         "bottomHeight": 300,
+         "bottomResized": true,
+         "highlightConfig": {
+          "identityColumns": [
+           "ts",
+           "robot_id"
+          ],
+          "rules": [
+           {
+            "id": "0f754148-f088-458c-9931-c685c1a98b92",
+            "enabled": true,
+            "kind": "newRow",
+            "display": "temporary",
+            "color": "dataNegative"
+           }
+          ]
+         }
+        },
+        {
+         "id": "c890154a-acf2-4bc7-adf1-83adb9ae990a",
+         "position": 8,
+         "value": "SELECT ts, robot_id, status,\n       round(percentage * 100, 1) AS battery_pct,\n       round(voltage, 2) AS voltage,\n       round(current, 1) AS current,\n       round(temperature, 1) AS temperature\nFROM robot_battery\nWHERE ts IN '$now-1m..$now'\nLATEST ON ts PARTITION BY robot_id\nORDER BY robot_id",
+         "name": "Fleet status: latest battery reading",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "2s",
+         "bottomHeight": 300,
+         "bottomResized": true,
+         "highlightConfig": {
+          "identityColumns": [
+           "robot_id"
+          ],
+          "rules": [
+           {
+            "id": "9d09f677-fe7a-4d2a-ac5a-26a2e5df510e",
+            "enabled": true,
+            "target": {
+             "kind": "column",
+             "name": "battery_pct"
+            },
+            "kind": "steps",
+            "appliesTo": "cell",
+            "display": "always",
+            "steps": [
+             {
+              "id": "d96bbbde-3278-4955-9e9e-253e2dede2cb",
+              "from": 25,
+              "color": "dataSeries3"
+             },
+             {
+              "id": "9b2da088-4b81-4972-9f75-8a5bf5ce127b",
+              "from": 50,
+              "color": "dataPositive"
+             }
+            ],
+            "baseColor": "dataNegative"
+           },
+           {
+            "id": "b89582ec-fe1a-4d21-b2cc-c85ebd1849e5",
+            "enabled": true,
+            "target": {
+             "kind": "column",
+             "name": "status"
+            },
+            "kind": "value",
+            "appliesTo": "cell",
+            "display": "always",
+            "color": "dataSeries9",
+            "condition": {
+             "op": "eq",
+             "value": "charging"
+            }
+           },
+           {
+            "id": "b117b1e0-1e8c-45d6-9e57-aeab404e75c1",
+            "enabled": true,
+            "target": {
+             "kind": "column",
+             "name": "current"
+            },
+            "kind": "value",
+            "appliesTo": "row",
+            "display": "always",
+            "color": "dataNegative",
+            "condition": {
+             "op": "gt",
+             "value": 8
+            }
+           }
+          ]
+         }
+        },
+        {
+         "id": "a0b76d10-3617-413b-8785-4aef3559509a",
+         "position": 9,
+         "value": "WITH steps AS (\n  SELECT ts, robot_id,\n         x - lag(x) OVER (PARTITION BY robot_id ORDER BY ts) AS dx,\n         y - lag(y) OVER (PARTITION BY robot_id ORDER BY ts) AS dy\n  FROM robot_odom\n  WHERE ts IN '$now-15m..$now'\n)\nSELECT robot_id, round(sum(sqrt(dx * dx + dy * dy)), 1) AS distance_m\nFROM steps\nORDER BY robot_id",
+         "name": "Distance travelled, last 15 minutes (m)",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "15s",
+         "bottomHeight": 300,
+         "bottomResized": true,
+         "mode": "draw",
+         "chartConfig": {
+          "xColumn": "robot_id",
+          "queries": [
+           {
+            "type": "bar",
+            "yColumns": [
+             "distance_m"
+            ],
+            "axis": "right"
+           }
+          ],
+          "rightAxis": {
+           "name": "m",
+           "min": 0,
+           "max": null
+          }
+         }
+        },
+        {
+         "id": "fac043b4-eb7c-4383-b097-e1f902525a33",
+         "position": 10,
+         "value": "SELECT robot_id,\n       count() AS imu_readings,\n       round(count() / 60.0, 1) AS imu_hz,\n       round(avg(datediff('u', ts, received_at)) / 1000.0, 2) AS avg_latency_ms,\n       round(max(datediff('u', ts, received_at)) / 1000.0, 2) AS max_latency_ms,\n       datediff('T', max(ts), now()) AS newest_row_age_ms\nFROM robot_imu\nWHERE ts IN '$now-1m..$now'\nORDER BY robot_id",
+         "name": "Delivery: last minute per robot",
+         "topHeight": 104,
+         "paneView": "result",
+         "autoRefresh": "2s",
+         "bottomHeight": 300,
+         "bottomResized": true,
+         "highlightConfig": {
+          "identityColumns": [
+           "robot_id"
+          ],
+          "rules": [
+           {
+            "id": "d96d24f0-bcef-48b6-8a39-ce49a1ec916a",
+            "enabled": true,
+            "target": {
+             "kind": "column",
+             "name": "imu_hz"
+            },
+            "kind": "steps",
+            "appliesTo": "cell",
+            "display": "always",
+            "steps": [
+             {
+              "id": "aa333e0d-0d83-47c9-b54e-f7f40cc07aa0",
+              "from": 90,
+              "color": "dataPositive"
+             }
+            ],
+            "baseColor": "dataNegative"
+           }
+          ]
+         }
+        }
+       ],
+       "settings": {
+        "layoutMode": "grid",
+        "layout": [
+         {
+          "i": "2aa4ad99-9b7a-4b59-89c7-5c6548a69d8c",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 5
+         },
+         {
+          "i": "e7fd3f29-4830-4270-a74d-ff966992f324",
+          "x": 0,
+          "y": 1,
+          "w": 8,
+          "h": 17
+         },
+         {
+          "i": "28fd3dc0-f822-4bd2-8e55-25b2f7282c3b",
+          "x": 8,
+          "y": 1,
+          "w": 4,
+          "h": 17
+         },
+         {
+          "i": "ac6b968a-783b-4d03-9a1f-5966290ea683",
+          "x": 0,
+          "y": 2,
+          "w": 8,
+          "h": 15
+         },
+         {
+          "i": "9e352a0c-9b68-42b4-af0f-e9943fb27d9b",
+          "x": 8,
+          "y": 2,
+          "w": 4,
+          "h": 15
+         },
+         {
+          "i": "7e84c5a3-f52e-425d-ad8d-e3736f0c2b6b",
+          "x": 0,
+          "y": 3,
+          "w": 6,
+          "h": 15
+         },
+         {
+          "i": "9fbea437-05f3-4caf-8849-585d06fac1ca",
+          "x": 6,
+          "y": 3,
+          "w": 6,
+          "h": 15
+         },
+         {
+          "i": "093c2680-92de-4f0d-b27c-dcd63b3da77d",
+          "x": 0,
+          "y": 4,
+          "w": 6,
+          "h": 14
+         },
+         {
+          "i": "c890154a-acf2-4bc7-adf1-83adb9ae990a",
+          "x": 6,
+          "y": 4,
+          "w": 6,
+          "h": 14
+         },
+         {
+          "i": "a0b76d10-3617-413b-8785-4aef3559509a",
+          "x": 0,
+          "y": 5,
+          "w": 4,
+          "h": 14
+         },
+         {
+          "i": "fac043b4-eb7c-4383-b097-e1f902525a33",
+          "x": 4,
+          "y": 5,
+          "w": 8,
+          "h": 14
+         }
+        ],
+        "autoRefreshDefault": "5s",
+        "variables": []
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

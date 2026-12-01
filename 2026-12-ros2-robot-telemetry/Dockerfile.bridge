@@ -1,0 +1,8 @@
+# The central rosbridge ingester and the rosbag backfill, in a plain Python
+# image: no ROS installed. Also used once at startup to create the tables.
+FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY rosbridge_ingest.py rosbag_backfill.py tables.py ./
