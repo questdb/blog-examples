@@ -12,7 +12,9 @@ over QWP, timestamped with its ROS header stamp.
 
 One process holds one QuestDB connection for the whole fleet. If a robot
 drops off the network, the script keeps reconnecting to it, but rosbridge
-doesn't buffer: messages published while it was unreachable are not sent.
+doesn't buffer: messages published while it was unreachable are not sent
+here. Launch the robots with record_bag:=true and rosbag_backfill.py fills
+those gaps from the robot's recordings.
 """
 
 import argparse

@@ -13,5 +13,7 @@ RUN python3 -m venv --system-site-packages /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir "questdb==6.1.0"
 ENV PATH=/opt/venv/bin:$PATH
 
+RUN mkdir -p /var/lib/rosbags
+
 WORKDIR /app
 COPY robot.launch.py robot_sim.py native_ingest.py tables.py ./

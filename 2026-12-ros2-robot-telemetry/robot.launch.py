@@ -1,6 +1,6 @@
 """Everything that runs on one robot.
 
-    ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=true
+    ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=true record_bag:=false
 
 Starts, in the robot's own ROS graph:
 
@@ -8,6 +8,9 @@ Starts, in the robot's own ROS graph:
 - rosbridge, serving the graph as JSON over a WebSocket on port 9090
 - native_ingest.py, writing the robot's telemetry to QuestDB, when
   native_ingest:=true
+- a rosbag recorder, keeping /odom, /imu and /battery on the robot's disk in
+  /var/lib/rosbags, when record_bag:=true. rosbag_backfill.py writes whatever
+  the rosbridge path missed from these files.
 """
 
 from launch import LaunchDescription
@@ -23,6 +26,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("robot_id", default_value="robot_01"),
         DeclareLaunchArgument("native_ingest", default_value="true"),
+        DeclareLaunchArgument("record_bag", default_value="false"),
         ExecuteProcess(
             cmd=["python3", "robot_sim.py", "--robot-id", robot_id],
             name="robot_sim",
@@ -40,5 +44,14 @@ def generate_launch_description():
             name="native_ingest",
             output="screen",
             condition=IfCondition(LaunchConfiguration("native_ingest")),
+        ),
+        # A new folder per launch, one file every 30 s. Only closed files can
+        # be read, so a short split means a gap can be backfilled sooner.
+        ExecuteProcess(
+            cmd=["ros2", "bag", "record", "--max-bag-duration", "30", "--topics", "/odom", "/imu", "/battery"],
+            cwd="/var/lib/rosbags",
+            name="rosbag_record",
+            output="screen",
+            condition=IfCondition(LaunchConfiguration("record_bag")),
         ),
     ])

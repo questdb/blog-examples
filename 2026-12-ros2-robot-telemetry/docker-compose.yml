@@ -49,41 +49,46 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-01
     hostname: robot-01
-    command: ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=${NATIVE_INGEST:-true}
+    command: ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
     environment: *robot-env
     ports: ["9091:9090"] # rosbridge
+    volumes: ["./bags/robot-01:/var/lib/rosbags"]
 
   robot-02:
     <<: *robot
     container_name: ros2-questdb-robot-02
     hostname: robot-02
-    command: ros2 launch robot.launch.py robot_id:=robot_02 native_ingest:=${NATIVE_INGEST:-true}
+    command: ros2 launch robot.launch.py robot_id:=robot_02 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
     environment: *robot-env
     ports: ["9092:9090"]
+    volumes: ["./bags/robot-02:/var/lib/rosbags"]
 
   robot-03:
     <<: *robot
     container_name: ros2-questdb-robot-03
     hostname: robot-03
-    command: ros2 launch robot.launch.py robot_id:=robot_03 native_ingest:=${NATIVE_INGEST:-true}
+    command: ros2 launch robot.launch.py robot_id:=robot_03 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
     environment: *robot-env
     ports: ["9093:9090"]
+    volumes: ["./bags/robot-03:/var/lib/rosbags"]
 
   robot-04:
     <<: *robot
     container_name: ros2-questdb-robot-04
     hostname: robot-04
-    command: ros2 launch robot.launch.py robot_id:=robot_04 native_ingest:=${NATIVE_INGEST:-true}
+    command: ros2 launch robot.launch.py robot_id:=robot_04 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
     environment: *robot-env
     ports: ["9094:9090"]
+    volumes: ["./bags/robot-04:/var/lib/rosbags"]
 
   robot-05:
     <<: *robot
     container_name: ros2-questdb-robot-05
     hostname: robot-05
-    command: ros2 launch robot.launch.py robot_id:=robot_05 native_ingest:=${NATIVE_INGEST:-true}
+    command: ros2 launch robot.launch.py robot_id:=robot_05 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
     environment: *robot-env
     ports: ["9095:9090"]
+    volumes: ["./bags/robot-05:/var/lib/rosbags"]
 
   # The rosbridge path: one central process, with no ROS installed, that
   # connects to every robot's rosbridge and writes the whole fleet.
@@ -102,6 +107,19 @@ services:
         condition: service_completed_successfully
     profiles: [bridge]
     restart: unless-stopped
+
+  # Fills a robot's gaps from its rosbag files. On a real fleet you'd copy
+  # each robot's finished files off the robot first; here ./bags/robot-0N is
+  # that robot's disk. See "Recovering a network drop" in the README.
+  backfill:
+    image: ros2-questdb/bridge-ingest
+    entrypoint: ["python", "rosbag_backfill.py"]
+    environment:
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;"
+    volumes:
+      - ./bags:/bags:ro
+    depends_on: [questdb]
+    profiles: [backfill]
 
   # Synthetic fleet to find how much QuestDB can ingest. Writes load_ tables,
   # never the robot_ ones. See "Load test" in the README.

@@ -1,2 +1,4 @@
 questdb==6.1.0
 roslibpy==2.1.0
+mcap==1.6.0
+mcap-ros2-support==0.6.0
