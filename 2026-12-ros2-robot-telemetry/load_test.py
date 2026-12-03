@@ -50,8 +50,8 @@ ODOM_COLS = ["x", "y", "yaw", "linear_vel", "angular_vel"]
 BATTERY_COLS = ["voltage", "current", "percentage", "temperature"]
 
 
-def robot_ids(n):
-    return [f"robot_{i:05d}" for i in range(n)]
+def robot_ids(n, first=0):
+    return [f"robot_{i:05d}" for i in range(first, first + n)]
 
 
 def sleep_until(ns):
@@ -180,6 +180,9 @@ def main():
     parser.add_argument("--table-prefix", default="load_", help="table name prefix (default: load_)")
     parser.add_argument("--flush-interval", type=int, default=1,
                         help="--mode robots only: seconds between each robot's flushes (default: 1)")
+    parser.add_argument("--first-robot", type=int, default=0,
+                        help="number of the first robot, to split one fleet across several "
+                             "load generators (default: 0)")
     args = parser.parse_args()
     if args.flush_interval < 1:
         parser.error("--flush-interval must be at least 1")
@@ -194,7 +197,7 @@ def main():
           f"{args.workers} {args.mode} writer processes, about {commits:,} commits per second",
           flush=True)
 
-    ids = robot_ids(args.robots)
+    ids = robot_ids(args.robots, args.first_robot)
     writer = robots_writer if args.mode == "robots" else central_writer
     procs = [mp.Process(target=writer, args=(args.conf, args.table_prefix, ids[w::args.workers],
                                              args.duration, w, args.flush_interval))
