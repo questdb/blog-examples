@@ -240,9 +240,9 @@ committed, read from the `table_write_amp_*` columns of `tables()`:
 | Native path, 5 robots | Flush every 100 ms, merge-append on | Flush every 1 s, merge-append off | Flush every 1 s, merge-append on |
 | --- | --- | --- | --- |
 | Commits per second, per table | 50 | 5 | 5 |
-| IMU write amplification, p50 / p99 | 768 / 1,624 | 612 / 1,208 | 71 / 164 |
-| Odometry write amplification, p50 / p99 | 3,056 / 8,096 | 612 / 1,208 | 306 / 812 |
-| QuestDB CPU | about 47% | about 20% | about 14% |
+| IMU write amplification, p50 / p99 | 760 / 1,632 | 612 / 1,208 | 68 / 163 |
+| Odometry write amplification, p50 / p99 | 2,304 / 8,096 | 612 / 1,208 | 304 / 812 |
+| QuestDB CPU | about 47% | about 20% | about 12% |
 
 The central rosbridge ingester is a single writer: one commit per table per
 second carries every robot's rows, and most commits are plain appends.
@@ -250,12 +250,12 @@ second carries every robot's rows, and most commits are plain appends.
 | Merge-append on | Native, 5 writers, flush every 1 s | rosbridge, 1 writer, flush every 1 s | rosbridge, 1 writer, flush every 100 ms |
 | --- | --- | --- | --- |
 | Commits per second, per table | 5 | 1 | 10 |
-| IMU write amplification, p50 / p99 | 71 / 164 | 1.0 / 1.0 | 1.0 / 260 |
-| Odometry write amplification, p50 / p99 | 306 / 812 | 1.0 / 1.0 | 1.0 / 1.0 |
-| QuestDB CPU | about 14% | about 9% | about 14% |
+| IMU write amplification, p50 / p99 | 68 / 163 | 1.0 / 26 | 1.0 / 1.0 |
+| Odometry write amplification, p50 / p99 | 304 / 812 | 1.0 / 1.0 | 1.0 / 1.0 |
+| QuestDB CPU | about 12% | about 7% | about 10% |
 
 With a single writer, rows from different robots mostly arrive in order, so
-the central ingester can commit ten times a second for about what five robots
+the central ingester can commit ten times a second for less than five robots
 flushing once a second each cost QuestDB.
 
 With fifty robots, 6,050 messages per second, flushing every second:
@@ -263,9 +263,9 @@ With fifty robots, 6,050 messages per second, flushing every second:
 | Fifty robots, merge-append on unless noted | Native, 50 writers | Native, 50 writers, merge-append off | rosbridge, 1 writer |
 | --- | --- | --- | --- |
 | Commits per second, per table | 50 | 50 | 1 |
-| IMU write amplification, p50 / p99 | 74 / 163 | 2,640 / 7,520 | 2.0 / 4.0 |
-| Odometry write amplification, p50 / p99 | 402 / 816 | 5,600 / 12,032 | 1.0 / 12 |
-| QuestDB CPU | about 56% | about 184% | about 9% |
+| IMU write amplification, p50 / p99 | 74 / 164 | 2,928 / 7,616 | 1.0 / 5.0 |
+| Odometry write amplification, p50 / p99 | 392 / 816 | 5,856 / 12,160 | 1.0 / 14 |
+| QuestDB CPU | about 56% | about 140% | about 8% |
 
 QuestDB pays per commit, not per row: fifty robots flushing once a second
 cost about as much as five robots flushing every 100 ms, because both make 50
@@ -273,8 +273,8 @@ commits per second per table.
 
 CPU figures are `docker stats` samples, where 100% is one core. With the
 default idle thresholds, the same runs read several times higher, because
-idle workers spin between commits: about 369% for five robots flushing every
-100 ms, and about 40% flushing every second.
+idle workers spin between commits: about 375% for five robots flushing every
+100 ms, and about 51% flushing every second.
 
 ## Recovering a network drop
 
@@ -411,17 +411,33 @@ With many robots writing continuously, also lower the worker idle thresholds
 described in [Idle workers and CPU](#idle-workers-and-cpu), or QuestDB's CPU
 reads near full even at light load.
 
+QuestDB logs every commit at the default INFO level. With thousands of small
+commits a second, that alone keeps a thread busy. Raising the console log
+level to ERROR saved about a core at 1,000 robots, and kept the queue of
+pending commits at 1,500 robots in the tens instead of the hundreds:
+
+```yaml
+      QDB_LOG_W_STDOUT_LEVEL: "ERROR"
+```
+
 Past that, the cost is the commits: every robot commits to every table each
-time it flushes. On an 8-vCPU QuestDB, the direct path reached its limit at
-about a thousand robots flushing once a second, and the same thousand
-flushing every 10 seconds kept up easily.
+time it flushes. On an 8-vCPU QuestDB, the direct path kept up with 1,500
+robots flushing once a second. At 2,000 it still stored every row, with about
+two seconds of commits queued.
 
 The rosbridge path goes much further, because a central writer turns many
-robots' data into one commit: four central writers carried 40,000 simulated
-robots before the disk ran out. A single `rosbridge_ingest.py` won't read that
-many robots on its own, so at that scale run several, each with its own
-`--robot` list for part of the fleet. The [load test](#load-test) measures
-both paths.
+robots' data into one commit: four central writers kept up with 50,000
+simulated robots, 6 million rows per second. A single `rosbridge_ingest.py`
+won't read that many robots on its own, so at that scale run several, each
+with its own `--robot` list for part of the fleet.
+
+Past 50,000 robots, the limit was the IMU table: QuestDB writes each table's
+commits on one thread, and the IMU table carries 83% of the rows. Splitting
+the fleet across more than one set of tables, for example one set per site
+or robot model, lets several threads share that work. With two sets, 70,000
+robots kept up at 8.45 million rows per second, with the disk 99% busy.
+Fleet-wide queries then read every set, with `UNION ALL` or a view. The
+[load test](#load-test) measures all of this.
 
 ## Load test
 
@@ -478,6 +494,7 @@ python3 -m venv .venv
 | `--conf` | QuestDB connect string. Default: `$QDB_CLIENT_CONF`, or `ws::addr=localhost:9000;` |
 | `--table-prefix` | Prefix for table names. Default: `load_` |
 | `--flush-interval` | `--mode robots` only: seconds between each robot's flushes. Default: 1 |
+| `--first-robot` | Number of the first robot, to split one fleet across several load generators. Default: 0 |
 
 `--mode robots` with more than about 250 robots needs the server settings in
 [Fleets of hundreds of robots or more](#fleets-of-hundreds-of-robots-or-more)
@@ -485,7 +502,10 @@ raised first, or QuestDB rejects the extra connections and writers.
 
 For a real measurement, run the load test on a different machine from
 QuestDB, as we did. Generating the data takes CPU too: `--mode robots` builds
-every row in Python, and used about 90% of a 32-vCPU machine at 1,000 robots.
+every row in Python, and used about 80% of a 64-vCPU machine at 1,000 robots.
+For bigger fleets, split them across machines with `--robots` and
+`--first-robot`, for example `--robots 1000 --first-robot 0` on one and
+`--robots 1000 --first-robot 1000` on the other.
 
 ### Read the results
 
@@ -540,49 +560,69 @@ DROP TABLE load_battery;
 
 ### What we measured
 
-QuestDB 10.2.0 on an AWS m7i.2xlarge (8 vCPUs, 32 GB), with its data on a gp3
-volume at 16,000 IOPS and 1,000 MB/s, and the load test in the same
-availability zone. Each step ran on empty tables.
+QuestDB 10.2.0 on an AWS m8ib.2xlarge (8 vCPUs, 32 GB), with its data on a
+gp3 volume at the gp3 maximum of 80,000 IOPS and 2,000 MiB/s, and the load
+test on c7i.16xlarge machines in the same availability zone. Each step ran on
+empty tables, with the idle thresholds lowered (see
+[Idle workers and CPU](#idle-workers-and-cpu)), and was measured for 90
+seconds after 40 seconds of warm-up. Disk writes are `iostat` samples on the
+QuestDB host.
 
-`--mode central --workers 4`, from a c7i.4xlarge, with the idle thresholds
-lowered, measured for 90 seconds after 40 seconds of warm-up:
+`--mode central --workers 4`:
 
-| Robots | Rows per second | QuestDB CPU | Disk writes | Result |
-| --- | --- | --- | --- | --- |
-| 20,000 | 2.42 million | about 1.1 cores | about 555 MB/s | Kept up |
-| 30,000 | 3.63 million | about 1.7 cores | about 970 MB/s | Kept up, disk 90% busy |
-| 40,000 | 4.84 million | about 2.3 cores | about 990 MB/s | Kept up, disk 100% busy |
+| Robots | Rows per second | QuestDB CPU | Disk writes | Pending commits | Result |
+| --- | --- | --- | --- | --- | --- |
+| 40,000 | 4.83 million | about 1.7 cores | about 1,130 MB/s | 0 | Kept up |
+| 50,000 | 6.06 million | about 2.3 cores | about 1,300 MB/s | 0 | Kept up |
+| 60,000 | 7.16 of 7.26 million | about 2.6 cores | about 1,430 MB/s | IMU 4 to 15 | Falling behind slowly |
+| 70,000 | 7.48 of 8.47 million | about 3.2 cores | about 1,250 MB/s | IMU 56 to 164 | Falling behind |
 
-`--mode robots --workers 32`, from a c7i.8xlarge, with the connection and WAL
-writer limits raised and the idle thresholds lowered (see
-[Idle workers and CPU](#idle-workers-and-cpu)). Each step measured for 90
-seconds after 40 seconds of warm-up. Commits per second are measured, from
-`wal_tables()`:
+Past 50,000 robots the IMU table fell behind while the other two didn't,
+with the disk and most of the CPU still free. The fleet was then split across
+two sets of tables, `load_a_` and `load_b_`, by running two load generators
+with `--robots`, `--first-robot` and `--table-prefix`, two writers each:
+
+| Robots, two sets of tables | Rows per second | QuestDB CPU | Disk writes | Pending commits | Result |
+| --- | --- | --- | --- | --- | --- |
+| 70,000 | 8.45 million | about 2.7 cores | about 1,670 MB/s | About 10, steady | Kept up, disk 99% busy |
+| 80,000 | 9.47 of 9.68 million | about 3.5 cores | about 1,640 MB/s | Under 15 | Writers falling behind, disk 99% busy |
+
+`--mode robots --workers 32`, with the connection and WAL writer limits
+raised. Up to 1,000 robots from one load generator, and from two above that.
+Commits per second are measured, from `wal_tables()`:
 
 | Robots | Flush every | Rows per second | Commits per second | QuestDB CPU | Pending commits | IMU write amp, p50 / p99 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 100 | 1 s | 12,100 | 300 | about 1.0 cores | 0 | |
-| 250 | 1 s | 30,250 | 750 | about 2.0 cores | 0 | |
-| 500 | 1 s | 60,500 | 1,500 | about 3.3 cores | 0 | |
-| 1,000 | 1 s | 121,000 | 3,000 | about 4.7 cores | Creeping up: 15 to 24, and 43 to 61 on a rerun | 186 / 568 |
-| 1,000 | 10 s | 121,000 | 300 | about 3.3 cores | 0 | 502 / 1,312 |
+| 100 | 1 s | 12,100 | 300 | about 0.9 cores | 0 to 2 | 90 / 164 |
+| 250 | 1 s | 30,250 | 750 | about 1.9 cores | 0 | 152 / 245 |
+| 500 | 1 s | 60,500 | 1,500 | about 3.2 cores | 0 | 260 / 372 |
+| 1,000 | 1 s | 121,000 | 3,000 | about 4.6 cores | Under 20 | 204 / 560 |
+| 1,500 | 1 s | 181,500 | 4,500 | about 4.2 cores | Hundreds, steady | 107 / 408 |
+| 2,000 | 1 s | 242,000 | 6,000 | about 2.5 cores | 9,000 to 15,000, steady | 1 / 6 |
+| 1,000 | 10 s | 121,000 | 300 | about 3.1 cores | 0 to 4 | 504 / 1,304 |
+| 2,000 | 10 s | 242,000 | 600 | about 5.4 cores | IMU 6 to 81 | 428 / 1,824 |
 
-With central writers, the disk was the limit, with most of the CPU idle.
-With one writer per robot, the commits were, at forty times fewer rows: a
-thousand robots flushing once a second make 3,000 small commits a second, and
-QuestDB's queue of pending commits grew slowly. Flushing every 10 seconds
-sends the same rows as 300 commits a second, which QuestDB kept up with. Each
-of those commits reaches 10 seconds back, behind rows other robots already
-wrote, so more of it is out of order: write amplification rose, and disk
-writes went from about 23 to 56 MB/s.
+The 2,000-robot, 1 s step ran for three minutes from the moment the writers
+started, to check that its queue didn't grow: it held at about two seconds'
+worth of commits, and QuestDB applied every row and every commit as fast as
+they arrived. Its low write amplification is a side effect of that queue:
+QuestDB applies a backlog of commits together, as one sorted block. The disk
+wrote under 130 MB/s in every `--mode robots` step, so the limit there is the
+work QuestDB does per commit, not the hardware.
+
+Flushing every 10 seconds sends the same rows in a tenth of the commits, but
+each commit reaches 10 seconds back, behind rows other robots already wrote,
+so more of it is out of order. Write amplification rose accordingly, and at
+2,000 robots it cost more CPU than flushing every second.
 
 ### Idle workers and CPU
 
 QuestDB's worker threads spin for a while before sleeping when they run out of
-work. With commits arriving continuously from many robots, they rarely get to
-sleep, so with the default settings QuestDB's CPU read 6.2 to 7.8 cores in
-every `--mode robots` step, even at 100 robots. Lowering the idle thresholds
-lets them sleep sooner, which gave the figures above:
+work. With commits arriving continuously, they rarely get to sleep, so with
+the default settings QuestDB's CPU reads several times higher than the work
+needs: about 375% instead of 47% for five robots flushing every 100 ms, and
+about 51% instead of 12% flushing every second. Lowering the idle thresholds
+lets them sleep sooner, which gave all the figures above:
 
 ```bash
 QDB_SHARED_WORKER_NAP_THRESHOLD=100        # default 7000
@@ -591,17 +631,12 @@ QDB_WAL_APPLY_WORKER_NAP_THRESHOLD=100     # default 7000
 QDB_WAL_APPLY_WORKER_SLEEP_THRESHOLD=1000  # default 10000
 ```
 
-With the defaults, every step delivered the same rows and commits, but at
-1,000 robots flushing once a second the pending IMU commits grew faster, from
-231 to 593 over the 90 seconds. In `--mode central`, the defaults read
-about 2.3, 3.1 and 3.9 cores for the three steps, against 1.1, 1.7 and 2.3
-with the thresholds lowered.
-
 ## About the numbers
 
-QuestDB 10.2.0 ran on an AWS m7i.2xlarge (8 vCPUs, 32 GB) with a gp3 volume,
-and the robots on a c7i.4xlarge in the same availability zone. The load test
-figures used the setup described in [What we measured](#what-we-measured). We
+QuestDB 10.2.0 ran on an AWS m8ib.2xlarge (8 vCPUs, 32 GB) with a gp3 volume
+at 80,000 IOPS and 2,000 MiB/s, and the robots on a c7i.16xlarge in the same
+availability zone. The load test figures used the setup described in
+[What we measured](#what-we-measured). We
 measured without the materialized views from `queries.sql`, which add the
 work of refreshing them on every commit. CPU figures are `docker stats`
 samples, where 100% is one core, all measured with the worker idle thresholds
