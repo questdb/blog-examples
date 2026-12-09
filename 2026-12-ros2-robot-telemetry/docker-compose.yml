@@ -30,7 +30,15 @@ services:
       QDB_TELEMETRY_ENABLED: "false"
       # Rows from many robots arrive slightly out of timestamp order.
       # Merge-append writes those commits without rewriting the partition.
-      QDB_CAIRO_O3_PARTITION_MERGE_APPEND_ENABLED: "true"
+      # MERGE_APPEND=false turns it off, to compare.
+      QDB_CAIRO_O3_PARTITION_MERGE_APPEND_ENABLED: "${MERGE_APPEND:-true}"
+      # Let idle worker threads sleep sooner. With commits arriving all the
+      # time, the defaults (7000 and 10000) keep them spinning, and QuestDB's
+      # CPU reads several times higher than the work needs.
+      QDB_SHARED_WORKER_NAP_THRESHOLD: "100"
+      QDB_SHARED_WORKER_SLEEP_THRESHOLD: "1000"
+      QDB_WAL_APPLY_WORKER_NAP_THRESHOLD: "100"
+      QDB_WAL_APPLY_WORKER_SLEEP_THRESHOLD: "1000"
     volumes:
       - questdb-data:/var/lib/questdb
     restart: unless-stopped
@@ -49,7 +57,7 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-01
     hostname: robot-01
-    command: ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    command: ros2 launch robot.launch.py robot_id:=robot_01 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false} flush_interval:=${FLUSH_INTERVAL:-1}
     environment: *robot-env
     ports: ["9091:9090"] # rosbridge
     volumes: ["./bags/robot-01:/var/lib/rosbags"]
@@ -58,7 +66,7 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-02
     hostname: robot-02
-    command: ros2 launch robot.launch.py robot_id:=robot_02 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    command: ros2 launch robot.launch.py robot_id:=robot_02 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false} flush_interval:=${FLUSH_INTERVAL:-1}
     environment: *robot-env
     ports: ["9092:9090"]
     volumes: ["./bags/robot-02:/var/lib/rosbags"]
@@ -67,7 +75,7 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-03
     hostname: robot-03
-    command: ros2 launch robot.launch.py robot_id:=robot_03 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    command: ros2 launch robot.launch.py robot_id:=robot_03 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false} flush_interval:=${FLUSH_INTERVAL:-1}
     environment: *robot-env
     ports: ["9093:9090"]
     volumes: ["./bags/robot-03:/var/lib/rosbags"]
@@ -76,7 +84,7 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-04
     hostname: robot-04
-    command: ros2 launch robot.launch.py robot_id:=robot_04 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    command: ros2 launch robot.launch.py robot_id:=robot_04 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false} flush_interval:=${FLUSH_INTERVAL:-1}
     environment: *robot-env
     ports: ["9094:9090"]
     volumes: ["./bags/robot-04:/var/lib/rosbags"]
@@ -85,7 +93,7 @@ services:
     <<: *robot
     container_name: ros2-questdb-robot-05
     hostname: robot-05
-    command: ros2 launch robot.launch.py robot_id:=robot_05 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false}
+    command: ros2 launch robot.launch.py robot_id:=robot_05 native_ingest:=${NATIVE_INGEST:-true} record_bag:=${RECORD_BAG:-false} flush_interval:=${FLUSH_INTERVAL:-1}
     environment: *robot-env
     ports: ["9095:9090"]
     volumes: ["./bags/robot-05:/var/lib/rosbags"]

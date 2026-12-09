@@ -1,57 +1,68 @@
 # Robot telemetry from ROS 2 into QuestDB
 
-Companion code for an upcoming QuestDB blog post on storing and querying ROS 2
-robot telemetry.
+Code for the QuestDB blog post
+[Robot telemetry from ROS 2 into QuestDB, from one robot to a fleet](https://questdb.com/blog/ros2-robot-telemetry-questdb/).
 
-A fleet of five simulated warehouse robots publishes standard ROS 2 messages.
-Each robot is its own container, with its own ROS graph, as on real robots:
-nothing on one robot can see another robot's topics. The telemetry reaches
-QuestDB over the QuestDB Wire Protocol (QWP) in one of two ways:
+Five simulated warehouse robots publish standard ROS 2 messages, and their
+telemetry goes into QuestDB in one of two ways:
 
 ![Native path: every robot runs a native_ingest node that writes to QuestDB over QWP. rosbridge path: every robot runs rosbridge, and one central rosbridge_ingest script reads every robot over WebSocket and writes to QuestDB over QWP](ingest-paths.svg)
 
-- **Native**: a ROS 2 node on each robot subscribes to the robot's topics and
-  writes them to QuestDB. Messages arrive as typed objects from DDS, with no
-  JSON in between. When the robot loses its network, the node keeps
-  collecting and sends the backlog when the connection comes back.
-- **rosbridge**: every robot runs
-  [rosbridge](https://github.com/RobotWebTools/rosbridge_suite), which serves
-  its ROS graph as JSON over a WebSocket. One plain Python script, with no ROS
-  install, connects to every robot and writes the whole fleet. The robots
-  need no QuestDB client or credentials. rosbridge doesn't keep messages for
-  a client it can't reach, so each robot also records its telemetry to a
-  rosbag, and `rosbag_backfill.py` fills any gap from those files after a
-  network drop.
+- **Native**: a ROS 2 node on each robot writes the robot's topics to QuestDB
+  over QWP, QuestDB's binary protocol.
+- **rosbridge**: each robot runs
+  [rosbridge](https://github.com/RobotWebTools/rosbridge_suite), and one
+  central Python script, with no ROS installed, reads every robot over
+  WebSocket and writes the whole fleet.
 
-Both write the same tables, timestamped with each message's ROS header stamp.
+You need Docker with Compose. Everything else runs in containers.
 
-## What's inside
+## Run it
 
-| File | Purpose |
-| --- | --- |
-| `docker-compose.yml` | QuestDB, the table setup, five robots, the central rosbridge ingester and the backfill |
-| `robot.launch.py` | Everything that runs on one robot: the simulator, rosbridge, the native ingester and the rosbag recorder |
-| `robot_sim.py` | ROS 2 node standing in for a robot's drivers |
-| `native_ingest.py` | ROS 2 node on the robot, writing its telemetry to QuestDB |
-| `rosbridge_ingest.py` | Central client writing every robot's telemetry to QuestDB through rosbridge |
-| `rosbag_backfill.py` | Central script filling a robot's gaps in QuestDB from its rosbag files |
-| `tables.py` | Table definitions, and a script that creates the tables |
-| `queries.sql` | Example queries and materialized views |
-| `dashboard.json` | A live fleet dashboard for the Web Console |
-| `Dockerfile` | The robot image: ROS 2 Jazzy, rosbridge and the QuestDB Python client |
-| `Dockerfile.bridge` | Python image for the central ingester, the backfill and the table setup, with no ROS |
-| `load_test.py` | Synthetic fleet, with no ROS, to find how much QuestDB can ingest |
-| `Dockerfile.loadtest`, `requirements-loadtest.txt` | Python image for the load test |
-| `ingest-paths.svg` | The diagram of the two paths above |
+```bash
+git clone https://github.com/questdb/blog-examples.git
+cd blog-examples/2026-12-ros2-robot-telemetry
+docker compose up -d
+```
 
-Tested with QuestDB 10.2.0, ROS 2 Jazzy, the `questdb` Python client 6.1.0,
-`roslibpy` 2.1.0, `mcap` 1.6.0 and `mcap-ros2-support` 0.6.0, on Docker
-Desktop on Apple silicon. The ROS image is also
-published for amd64.
+This builds the images, starts QuestDB, creates the tables and starts five
+robots, each with its native ingester. The first build takes a few minutes.
 
-## The simulated fleet
+Open the Web Console at http://localhost:9000 and run the queries in
+`queries.sql`. `robot_03`'s vibration grows after the first minute, and
+`robot_05` stalls for 20 seconds every three minutes, so give the fleet a few
+minutes before running the stall query.
 
-Each robot patrols its own aisle of a 40 by 20 metre warehouse and publishes:
+To open the dashboard, choose **Import tabs** from the menu on the right of
+the Web Console tab bar and pick `dashboard.json`.
+
+### The rosbridge path
+
+```bash
+docker compose down
+NATIVE_INGEST=false RECORD_BAG=true docker compose --profile bridge up -d
+```
+
+The robots now run without their native ingester, each recording its topics
+to a rosbag, and one central ingester reads all five. Each robot's recordings
+go to `bags/robot-0N` in this folder, which stands in for the robot's own
+disk.
+
+### Stop it
+
+```bash
+docker compose --profile bridge down
+```
+
+Add `-v` to also delete the `ros2-questdb-data` volume with the data. Delete
+the `bags/` folder when you no longer need the recordings.
+
+## What it simulates
+
+Each robot is its own container with its own ROS graph, as on real robots.
+`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` keeps each graph inside its
+container even though all of them share one Docker network. Each robot
+patrols its own aisle of a 40 by 20 metre warehouse and publishes:
 
 | Topic | Type | Rate |
 | --- | --- | --- |
@@ -59,51 +70,100 @@ Each robot patrols its own aisle of a 40 by 20 metre warehouse and publishes:
 | `/imu` | `sensor_msgs/msg/Imu` | 100 Hz |
 | `/battery` | `sensor_msgs/msg/BatteryState` | 1 Hz |
 
-That's about 121 messages per second per robot, 605 for the fleet. Topic names
-carry no robot name, as on most real robots, so the ingesters take the robot's
-name from their configuration.
-
-Robots go to charge when their battery drops below 20%. Batteries drain far
-faster than real ones, so this happens every few minutes. Two robots
-misbehave, so the queries have something to find:
+That's 121 messages per second per robot. Robots go to charge when their
+battery drops below 20%, which happens every few minutes because the
+batteries drain far faster than real ones. Two robots misbehave:
 
 - `robot_03` develops a wheel bearing vibration: its IMU noise grows steadily
   after the first minute.
-- `robot_05` gets stuck for 20 seconds every three minutes: it stops moving
-  while its motors draw stall current.
+- `robot_05` gets stuck for 20 seconds every three minutes, drawing stall
+  current while it doesn't move.
 
-The ROS containers set `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, which keeps
-each robot's ROS graph inside its container even though all of them share one
-Docker network.
+Topic names carry no robot name, as on most real robots, so the ingesters
+take the robot's name from their configuration.
 
-## Run it
+### Tables
 
-### Native path
+`tables.py` creates three tables before the robots start, one per message
+type:
 
-```bash
-docker compose up -d
-```
+| Table | Columns |
+| --- | --- |
+| `robot_odom` | `x`, `y`, `yaw`, `linear_vel`, `angular_vel` |
+| `robot_imu` | `accel_x/y/z`, `gyro_x/y/z` |
+| `robot_battery` | `status`, `voltage`, `current`, `percentage`, `temperature` |
 
-This starts QuestDB, creates the tables, and starts five robots, each with its
-native ingester. Open the Web Console at http://localhost:9000 and run the
-queries in `queries.sql`.
+Every table also has `ts`, the message's ROS header stamp, as the designated
+timestamp in nanoseconds; `robot_id` as a `SYMBOL`; and `received_at`, when
+the ingester received the message, to measure delivery latency. Tables are
+partitioned by day, keep 7 days (`TTL 7 DAYS`) and deduplicate on
+`(ts, robot_id)`, so resending or replaying a reading rewrites the same row
+instead of adding a duplicate.
 
-### rosbridge path
+The header stamp comes from each robot's own clock, so keep the robots'
+clocks synchronised with NTP or chrony.
 
-Start the robots without their native ingesters, each recording a rosbag,
-then the central ingester:
+### Queries and dashboard
 
-```bash
-NATIVE_INGEST=false RECORD_BAG=true docker compose --profile bridge up -d
-```
+`queries.sql` has the latest battery reading and position per robot
+(`LATEST ON`), trajectories downsampled to 1 Hz (`SAMPLE BY`), vibration per
+minute, stalls (`ASOF JOIN` of 1 Hz battery readings to 20 Hz odometry),
+distance travelled (`lag()`), time spent charging, delivery latency, and two
+materialized views: a 1-second IMU rollup and a one-row-per-robot latest
+battery view.
 
-Each robot writes its recordings to `bags/robot-0N` in this folder, which
-stands in for the robot's own disk. See
-[Recovering a network drop](#recovering-a-network-drop) for filling a gap
-from them.
+`dashboard.json` is a Web Console notebook with a fleet map, battery levels,
+vibration, motor current, stalls and delivery latency, refreshing every few
+seconds.
 
-Each robot's rosbridge is also published on your machine, on ports 9091 to
-9095, so you can run the central ingester outside Docker instead:
+## Configuration
+
+### Compose variables
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `NATIVE_INGEST` | `true` | Run the native ingester on each robot |
+| `RECORD_BAG` | `false` | Record `/odom`, `/imu` and `/battery` to a rosbag on each robot |
+| `FLUSH_INTERVAL` | `1` | Seconds between the native ingesters' flushes |
+| `MERGE_APPEND` | `true` | QuestDB [merge-append partitions](https://questdb.com/docs/concepts/merge-append-partitions/), see [Commit size](#commit-size-and-merge-append) |
+
+The QuestDB service also lowers the worker idle thresholds, see
+[Idle workers and CPU](#idle-workers-and-cpu).
+
+### Ingester options
+
+`native_ingest.py`, `rosbridge_ingest.py` and `rosbag_backfill.py` take:
+
+| Option | Effect |
+| --- | --- |
+| `--conf` | QuestDB connect string. Default: `$QDB_CLIENT_CONF`, or `ws::addr=localhost:9000;` |
+| `--table-prefix` | Prefix for table names. Default: `robot_` |
+| `--flush-interval` | Seconds between flushes, so between commits. Default: 1. Not on the backfill |
+
+`native_ingest.py` also takes `--robot-id`. `rosbridge_ingest.py` takes
+`--robot robot_id=host:port` once per robot, or a comma-separated list in
+`$ROBOTS`. On each robot, `robot.launch.py` takes `robot_id`,
+`native_ingest`, `record_bag` and `flush_interval`, which Compose sets from
+the variables above.
+
+Both ingesters connect with `auto_flush="off"`, so they flush only on their
+timer. Otherwise the QuestDB Python client also flushes whenever 600 rows are
+waiting, which a central ingester reaches several times a second.
+
+The robots connect with
+`ws::addr=questdb:9000;lazy_connect=on;sf_dir=/var/lib/telemetry;`.
+`lazy_connect=on` lets a robot start collecting while QuestDB is unreachable,
+and `sf_dir` keeps rows QuestDB hasn't acknowledged on the robot's disk, so
+they survive a restart of the ingester. See
+[store-and-forward](https://questdb.com/docs/high-availability/store-and-forward/when-to-use/).
+
+For QuestDB Enterprise, add credentials to the connect string, for example
+`wss::addr=questdb.example.com:9000;token=<token>;`. The robots only write
+rows, so their token needs no permission to create tables.
+
+### Running the central ingester outside Docker
+
+Each robot's rosbridge is published on ports 9091 to 9095:
 
 ```bash
 python3 -m venv .venv
@@ -114,207 +174,30 @@ python3 -m venv .venv
   --robot robot_05=localhost:9095
 ```
 
-Run one path at a time against the default tables. Both use the same DEDUP
-keys, so running both writes each reading once, but `received_at` then holds
-whichever path wrote it last. To compare the paths side by side, create a
-second set of tables with `python tables.py --table-prefix bridge_` and start
-the central ingester with `--table-prefix bridge_`.
+Run one path at a time against the same tables. To compare them side by
+side, create a second set with
+`docker compose run --rm tables python tables.py --conf "ws::addr=questdb:9000;" --table-prefix bridge_`
+and give the central ingester `--table-prefix bridge_`.
 
-### Options
+## After a network drop
 
-Both ingesters take:
+Neither path loses data when a robot drops off the network, but they recover
+differently.
 
-| Option | Effect |
-| --- | --- |
-| `--conf` | QuestDB connect string. Default: `$QDB_CLIENT_CONF`, or `ws::addr=localhost:9000;` (the native ingester adds `lazy_connect=on;`) |
-| `--table-prefix` | Prefix for table names. Default: `robot_` |
-| `--flush-interval` | Seconds between flushes, so between commits. Default: 1 |
+The **native** ingester keeps collecting while it's offline and sends the
+backlog when the connection comes back, with nothing else involved.
 
-`native_ingest.py` also takes `--robot-id` (default `$ROBOT_ID`).
-`rosbridge_ingest.py` takes `--robot robot_id=host:port` once per robot, or a
-comma-separated list in `$ROBOTS`.
-
-On each robot, `robot.launch.py` takes `native_ingest:=true|false` and
-`record_bag:=true|false`, set in Compose by `NATIVE_INGEST` (default `true`)
-and `RECORD_BAG` (default `false`).
-
-The robots connect with
-`ws::addr=questdb:9000;lazy_connect=on;sf_dir=/var/lib/telemetry;`:
-
-- `lazy_connect=on` lets a robot start collecting even when QuestDB is
-  unreachable.
-- `sf_dir` keeps rows the server hasn't acknowledged on the robot's disk, so
-  they survive a restart of the ingester. Without it they're kept in memory.
-  See
-  [store-and-forward](https://questdb.com/docs/high-availability/store-and-forward/when-to-use/)
-  in the QuestDB docs.
-
-For QuestDB Enterprise, add credentials to the connect string, for example
-`wss::addr=questdb.example.com:9000;token=<token>;`. The robots only write
-rows, so their token needs no permission to create tables.
-
-### Stop it
-
-```bash
-docker compose --profile bridge down
-```
-
-Add `-v` to also delete the `ros2-questdb-data` volume with the data. The
-robots' recordings stay in `bags/`; delete that folder when you no longer need
-them.
-
-## Tables
-
-`tables.py` creates the tables once, before the robots start:
-
-| Table | One row per | Columns |
-| --- | --- | --- |
-| `robot_odom` | `Odometry` message | `x`, `y`, `yaw`, `linear_vel`, `angular_vel` |
-| `robot_imu` | `Imu` message | `accel_x/y/z`, `gyro_x/y/z` |
-| `robot_battery` | `BatteryState` message | `status`, `voltage`, `current`, `percentage`, `temperature` |
-
-Every table also has:
-
-- `ts`, the ROS header stamp, as the designated timestamp, in nanoseconds
-  (`TIMESTAMP_NS`).
-- `robot_id`, from the ingester's configuration, as a `SYMBOL`.
-- `received_at`, the time the ingester received the message. It's there to
-  measure delivery latency; drop it if you don't need it.
-
-Tables are partitioned by day, keep 7 days of data (`TTL 7 DAYS`) and
-deduplicate on `(ts, robot_id)`. Because rows carry the robot's own
-timestamp, replaying a rosbag, or resending a backlog after a network drop,
-rewrites the same rows instead of adding duplicates.
-
-The header stamp comes from each robot's own clock, so keep the robots'
-clocks synchronised, with NTP or chrony, or readings from different robots
-won't line up.
-
-## Queries
-
-`queries.sql` has:
-
-- the latest battery reading and position for every robot (`LATEST ON`)
-- trajectories downsampled from 20 Hz to 1 Hz (`SAMPLE BY`)
-- vibration per robot per minute, where `robot_03` stands out
-- stalls: high motor current while the robot is not moving, matching 1 Hz
-  battery readings to 20 Hz odometry with `ASOF JOIN`
-- distance travelled per robot, with `lag()`
-- time spent charging per robot
-- delivery latency per robot, from header stamp to ingester
-- a 1-second IMU rollup as a materialized view
-- a one-row-per-robot latest battery view, with `EXPIRE ROWS KEEP LATEST`
-
-## Dashboard
-
-`dashboard.json` is a Web Console notebook that works as a live dashboard: a
-fleet map, battery levels, vibration per robot, motor current, stalls and
-delivery latency, each refreshing every few seconds. To open it, go to
-http://localhost:9000, open the menu on the right of the tab bar, choose
-**Import tabs** and pick the file.
-
-## Commits, out-of-order rows and merge-append
-
-Each flush becomes one commit per table. Every commit has a fixed cost, so
-QuestDB prefers fewer, bigger commits to many small ones. The ingesters flush
-once a second, so a reading can take up to a second to become queryable.
-
-Both ingesters connect with `auto_flush="off"`. Otherwise the QuestDB Python
-client also flushes by itself whenever 600 rows are waiting, which a central
-ingester for fifty robots reaches several times a second.
-
-When several writers feed one table, their commits interleave: a commit from
-`robot_02` often starts just behind the newest row `robot_01` already wrote.
-QuestDB merges such out-of-order rows into place, which rewrites data already
-on disk. The compose file turns on
-[merge-append partitions](https://questdb.com/docs/concepts/merge-append-partitions/)
-(`cairo.o3.partition.merge.append.enabled=true`), which writes those rows
-without rewriting the rest of the partition.
-
-We measured five robots on the native path for three minutes per setting,
-with QuestDB's worker idle thresholds lowered (see
-[Idle workers and CPU](#idle-workers-and-cpu)).
-Write amplification is the number of rows QuestDB writes to disk per row
-committed, read from the `table_write_amp_*` columns of `tables()`:
-
-| Native path, 5 robots | Flush every 100 ms, merge-append on | Flush every 1 s, merge-append off | Flush every 1 s, merge-append on |
-| --- | --- | --- | --- |
-| Commits per second, per table | 50 | 5 | 5 |
-| IMU write amplification, p50 / p99 | 760 / 1,632 | 612 / 1,208 | 68 / 163 |
-| Odometry write amplification, p50 / p99 | 2,304 / 8,096 | 612 / 1,208 | 304 / 812 |
-| QuestDB CPU | about 47% | about 20% | about 12% |
-
-The central rosbridge ingester is a single writer: one commit per table per
-second carries every robot's rows, and most commits are plain appends.
-
-| Merge-append on | Native, 5 writers, flush every 1 s | rosbridge, 1 writer, flush every 1 s | rosbridge, 1 writer, flush every 100 ms |
-| --- | --- | --- | --- |
-| Commits per second, per table | 5 | 1 | 10 |
-| IMU write amplification, p50 / p99 | 68 / 163 | 1.0 / 26 | 1.0 / 1.0 |
-| Odometry write amplification, p50 / p99 | 304 / 812 | 1.0 / 1.0 | 1.0 / 1.0 |
-| QuestDB CPU | about 12% | about 7% | about 10% |
-
-With a single writer, rows from different robots mostly arrive in order, so
-the central ingester can commit ten times a second for less than five robots
-flushing once a second each cost QuestDB.
-
-With fifty robots, 6,050 messages per second, flushing every second:
-
-| Fifty robots, merge-append on unless noted | Native, 50 writers | Native, 50 writers, merge-append off | rosbridge, 1 writer |
-| --- | --- | --- | --- |
-| Commits per second, per table | 50 | 50 | 1 |
-| IMU write amplification, p50 / p99 | 74 / 164 | 2,928 / 7,616 | 1.0 / 5.0 |
-| Odometry write amplification, p50 / p99 | 392 / 816 | 5,856 / 12,160 | 1.0 / 14 |
-| QuestDB CPU | about 56% | about 140% | about 8% |
-
-QuestDB pays per commit, not per row: fifty robots flushing once a second
-cost about as much as five robots flushing every 100 ms, because both make 50
-commits per second per table.
-
-CPU figures are `docker stats` samples, where 100% is one core. With the
-default idle thresholds, the same runs read several times higher, because
-idle workers spin between commits: about 375% for five robots flushing every
-100 ms, and about 51% flushing every second.
-
-## Recovering a network drop
-
-Neither path loses data when a robot drops off the network. What differs is
-what it takes to get the missing rows into QuestDB.
-
-### Native: the client resends the backlog
-
-We disconnected `robot_02` from the Docker network for 76 seconds, with both
-paths running, each writing its own set of tables, and counted its IMU rows:
-
-| Path | `robot_02` IMU rows over the 133 seconds around the drop | Other robots |
-| --- | --- | --- |
-| Native | 13,324 | 13,324 to 13,325 |
-
-The native ingester kept collecting while it was offline and sent the backlog
-when the network came back, with nothing else involved.
-
-### rosbridge: backfill from the robot's rosbag
-
-rosbridge doesn't keep messages for a client it can't reach. During the drop
-it logged `Write queue full, dropping outgoing message` 99 times, and after
-the network came back it took a while to resume, so QuestDB's gap is longer
-than the outage itself. The central ingester doesn't notice either: it keeps
-reporting every robot as connected.
-
-The robot still has the data when it runs with `record_bag:=true`
-(`RECORD_BAG=true` in Compose). Next to rosbridge, it runs
+**rosbridge** doesn't keep messages for a client it can't reach, and the
+central ingester keeps reporting the robot as connected. With
+`RECORD_BAG=true`, each robot also runs
 
 ```bash
 ros2 bag record --max-bag-duration 30 --topics /odom /imu /battery
 ```
 
 in `/var/lib/rosbags`, starting a new folder at every launch and a new file
-every 30 seconds. Only finished files can be read, so a shorter split means a
-gap can be filled sooner.
-
-Once the robot is back on the network, copy its finished files somewhere
-`rosbag_backfill.py` can read them, and run it. In this example the robots'
-recordings are already in `bags/robot-0N`, so:
+every 30 seconds. Once the robot is back on the network, `rosbag_backfill.py`
+fills its gaps from the finished files:
 
 ```bash
 docker compose run --rm backfill --robot-id robot_02 --bag-dir /bags/robot-02
@@ -326,53 +209,26 @@ or, outside Docker:
 .venv/bin/python rosbag_backfill.py --robot-id robot_02 --bag-dir bags/robot-02
 ```
 
-The script:
+The script skips any file the recorder is still writing, asks QuestDB where
+the robot's IMU rows have gaps longer than `--min-gap-ms` (default 1000),
+and writes the `/odom`, `/imu` and `/battery` messages that fall in a gap,
+one file at a time in recording order:
 
-1. Skips any file the recorder is still writing.
-2. Asks QuestDB where the robot's IMU rows have gaps longer than
-   `--min-gap-ms` (default 1000) during the recorded period, with `lag()`:
+```sql
+SELECT prev_ts AS gap_from, ts AS gap_to,
+       datediff('T', prev_ts, ts) / 1000.0 AS seconds
+FROM (
+    SELECT ts, lag(ts) OVER (ORDER BY ts) AS prev_ts
+    FROM robot_imu
+    WHERE robot_id = 'robot_02' AND ts IN '$today'
+)
+WHERE datediff('T', prev_ts, ts) > 1000;
+```
 
-   ```sql
-   SELECT prev_ts AS gap_from, ts AS gap_to,
-          datediff('T', prev_ts, ts) / 1000.0 AS seconds
-   FROM (
-       SELECT ts, lag(ts) OVER (ORDER BY ts) AS prev_ts
-       FROM robot_imu
-       WHERE robot_id = 'robot_02' AND ts IN '$today'
-   )
-   WHERE datediff('T', prev_ts, ts) > 1000;
-   ```
-
-3. Reads only the files that overlap a gap, in recording order, and writes the
-   `/odom`, `/imu` and `/battery` messages that fall in a gap, with the same
-   mapping as `rosbridge_ingest.py`. It commits once per file, so each commit
-   holds one sorted run of rows. Filling a gap in the past is an out-of-order
-   write anyway, and sorted runs keep it as cheap as it can be. Reading the
-   files by name would put `_10` before `_2` and make it more expensive.
-
-The rows carry their ROS header stamp and the tables deduplicate on
-`(ts, robot_id)`, so running it again is harmless: a second run finds no gaps
-and writes nothing. It takes the same `--conf` and `--table-prefix` options as
-the ingesters.
-
-We ran the drop test again locally with recording on, on the rosbridge path
-only, over a window of 196 seconds around a 76-second drop:
-
-| `robot_02` | IMU rows | `robot_01`, never dropped |
-| --- | --- | --- |
-| Before the backfill | 6,575 | 16,065 |
-| After the backfill | 16,061 | 16,065 |
-
-QuestDB's gap was 95 seconds: rosbridge resumed `robot_02` about 28 seconds
-after the network came back. The backfill wrote 11,478 rows across the three
-tables in 1.6 seconds, including the container start.
-
-Recordings use about 3 MB a minute per simulated robot, and `ros2 bag record`
-never deletes old files. On a real robot, delete the folders once they've
-been backfilled or are older than the longest outage you care about, or
-compress them with `--storage-preset-profile zstd_fast`.
-
-### The trade-off
+Running it again is harmless: it finds no gaps and writes nothing. On a real
+fleet, copy each robot's finished files off the robot first, and delete them
+once they're backfilled: recordings use about 3 MB a minute per robot, and
+`ros2 bag record` never deletes old files.
 
 | | Native | rosbridge |
 | --- | --- | --- |
@@ -380,95 +236,78 @@ compress them with `--storage-preset-profile zstd_fast`.
 | After a network drop | Resends the backlog by itself | Backfill from the robot's rosbag files |
 | Cost on QuestDB | Higher, every robot is a concurrent writer | Lowest, one writer for the fleet |
 
-The native path recovers on its own. The rosbridge path needs disk on each
-robot for the recordings, a way to copy finished files off the robot, and a
-check that notices when a robot goes quiet and runs the backfill. The gap
-query above is that check.
-
 ## Fleets of hundreds of robots or more
 
-Every QWP client holds an HTTP connection to QuestDB, and every connection
-writing to a table needs one of that table's WAL writers. With one native
-ingester per robot, two QuestDB defaults stop the fleet at a few hundred
-robots:
+With one native ingester per robot, every robot holds a connection to QuestDB
+and needs a WAL writer for each table. Two QuestDB defaults stop the fleet at
+a few hundred robots:
 
 | Setting | Default | What it limits |
 | --- | --- | --- |
 | `http.net.connection.limit`, `http.net.active.connection.limit` | 256 | Open connections |
 | `cairo.wal.writer.pool.max.segments` | 10 | WAL writers per table; ran out between 250 and 500 robots |
 
-Raise them in `server.conf`, or with these environment variables on the
-`questdb` service in `docker-compose.yml`, and restart QuestDB:
+Raise them on the `questdb` service in `docker-compose.yml`, or in
+`server.conf`, and restart QuestDB:
 
 ```yaml
-    environment:
       QDB_HTTP_NET_CONNECTION_LIMIT: "10000"
       QDB_HTTP_NET_ACTIVE_CONNECTION_LIMIT: "10000"
       QDB_CAIRO_WAL_WRITER_POOL_MAX_SEGMENTS: "200"
 ```
 
-With many robots writing continuously, also lower the worker idle thresholds
-described in [Idle workers and CPU](#idle-workers-and-cpu), or QuestDB's CPU
-reads near full even at light load.
-
-QuestDB logs every commit at the default INFO level. With thousands of small
-commits a second, that alone keeps a thread busy. Raising the console log
-level to ERROR saved about a core at 1,000 robots, and kept the queue of
-pending commits at 1,500 robots in the tens instead of the hundreds:
+QuestDB logs every commit at the default INFO level. With thousands of
+commits a second, raising the console log level saved about a core at 1,000
+robots, and kept the queue of pending commits at 1,500 robots in the tens
+instead of the hundreds:
 
 ```yaml
       QDB_LOG_W_STDOUT_LEVEL: "ERROR"
 ```
 
-Past that, the cost is the commits: every robot commits to every table each
-time it flushes. On an 8-vCPU QuestDB, the direct path kept up with 1,500
-robots flushing once a second. At 2,000 it still stored every row, with about
-two seconds of commits queued.
+A central writer goes much further, because it turns many robots' data into
+one commit. A single `rosbridge_ingest.py` won't read tens of thousands of
+robots, so at that scale run several, each with its own `--robot` list. Past
+50,000 robots the IMU table, which carries 83% of the rows, becomes the
+limit, because QuestDB applies each table's commits on one thread. Splitting
+the fleet across more than one set of tables, for example one set per site,
+lets several threads share that work. Fleet-wide queries then read every
+set, with `UNION ALL` or a view.
 
-The rosbridge path goes much further, because a central writer turns many
-robots' data into one commit: four central writers kept up with 50,000
-simulated robots, 6 million rows per second. A single `rosbridge_ingest.py`
-won't read that many robots on its own, so at that scale run several, each
-with its own `--robot` list for part of the fleet.
+### Idle workers and CPU
 
-Past 50,000 robots, the limit was the IMU table: QuestDB writes each table's
-commits on one thread, and the IMU table carries 83% of the rows. Splitting
-the fleet across more than one set of tables, for example one set per site
-or robot model, lets several threads share that work. With two sets, 70,000
-robots kept up at 8.45 million rows per second, with the disk 99% busy.
-Fleet-wide queries then read every set, with `UNION ALL` or a view. The
-[load test](#load-test) measures all of this.
+QuestDB's worker threads spin for a while before sleeping when they run out
+of work. With commits arriving all the time they rarely sleep, so with the
+default settings QuestDB's CPU reads several times higher than the work
+needs. `docker-compose.yml` lowers the thresholds so idle workers sleep
+sooner, and every CPU figure below was measured with them:
+
+```yaml
+      QDB_SHARED_WORKER_NAP_THRESHOLD: "100"        # default 7000
+      QDB_SHARED_WORKER_SLEEP_THRESHOLD: "1000"     # default 10000
+      QDB_WAL_APPLY_WORKER_NAP_THRESHOLD: "100"     # default 7000
+      QDB_WAL_APPLY_WORKER_SLEEP_THRESHOLD: "1000"  # default 10000
+```
+
+With the defaults, the five-robot runs read about 375% instead of 47%
+flushing every 100 ms, and about 51% instead of 12% flushing every second.
 
 ## Load test
 
-Five simulated robots send 605 messages per second, which barely registers on
-QuestDB. `load_test.py` replaces the robots with a synthetic fleet that can
-be tens of thousands of robots big, to find where QuestDB stops keeping up.
-It runs no ROS: it writes rows straight to QuestDB, with the same rates per
-robot as the simulator (100 Hz IMU, 20 Hz odometry, 1 Hz battery, 121 rows per
-second in all) and with each robot's clock a few milliseconds off, so rows
-from different robots interleave as they do in a real fleet. Each flush sends
-the data since the previous one, and is one commit to each of the three
-tables.
-
-It has two shapes of writer:
+`load_test.py` replaces the robots with a synthetic fleet of up to tens of
+thousands of robots, to find where QuestDB stops keeping up. It runs no ROS:
+it writes rows straight to QuestDB at the simulator's rates, 121 rows per
+second per robot, with each robot's clock a few milliseconds off so rows from
+different robots interleave as in a real fleet. It writes `load_odom`,
+`load_imu` and `load_battery`, creating them if needed, and never touches the
+`robot_` tables.
 
 | `--mode` | Writers | Like |
 | --- | --- | --- |
-| `robots` | One connection per robot, each flushing its own data once a second, or every `--flush-interval` seconds | The native ingester on every robot |
-| `central` | A few connections, each flushing one second of data for its share of the fleet every second | A central ingester or gateway |
+| `robots` | One connection per robot, each flushing its own data every `--flush-interval` seconds, at its own random moment | The native ingester on every robot |
+| `central` | `--workers` connections, each flushing one second of data for its share of the fleet every second | A central ingester |
 
-In `robots` mode every robot flushes at its own random moment within the
-interval, as robots that booted at different times would, so flushes are
-spread over time instead of arriving all at once.
-
-It writes `load_odom`, `load_imu` and `load_battery`, which it creates if
-needed, so it never touches the `robot_` tables.
-
-### Run the load test
-
-With QuestDB from this compose file, and the robots stopped so they don't add
-their own load:
+With QuestDB from this compose file, and the robots stopped:
 
 ```bash
 docker compose stop robot-01 robot-02 robot-03 robot-04 robot-05
@@ -487,7 +326,7 @@ python3 -m venv .venv
 
 | Option | Effect |
 | --- | --- |
-| `--mode` | `robots` or `central`, as above |
+| `--mode` | `robots` or `central` |
 | `--robots` | Size of the fleet |
 | `--workers` | Writer processes; the fleet is split evenly between them. Default: 4 |
 | `--duration` | Seconds to run. Default: 120 |
@@ -496,37 +335,26 @@ python3 -m venv .venv
 | `--flush-interval` | `--mode robots` only: seconds between each robot's flushes. Default: 1 |
 | `--first-robot` | Number of the first robot, to split one fleet across several load generators. Default: 0 |
 
-`--mode robots` with more than about 250 robots needs the server settings in
+`--mode robots` past about 250 robots needs the server settings in
 [Fleets of hundreds of robots or more](#fleets-of-hundreds-of-robots-or-more)
-raised first, or QuestDB rejects the extra connections and writers.
+raised first.
 
-For a real measurement, run the load test on a different machine from
-QuestDB, as we did. Generating the data takes CPU too: `--mode robots` builds
-every row in Python, and used about 80% of a 64-vCPU machine at 1,000 robots.
-For bigger fleets, split them across machines with `--robots` and
-`--first-robot`, for example `--robots 1000 --first-robot 0` on one and
+Generating the data takes CPU too, so for a real measurement run the load
+test on a different machine from QuestDB. `--mode robots` used about 80% of
+a 64-vCPU machine at 1,000 robots. Split bigger fleets across machines, for
+example `--robots 1000 --first-robot 0` on one and
 `--robots 1000 --first-robot 1000` on the other.
 
-### Read the results
+### Reading the results
 
-Start a step, give it 30 seconds to settle, and watch three things while it
-runs.
+Give each step 30 seconds to settle, then watch three things.
 
-How far behind schedule each writer is, which `load_test.py` prints once a
-second. In `robots` mode it's how late the writer's slowest flush in that
-second finished:
+How far behind each writer is, which `load_test.py` prints every second, for
+example `writer 0: 188 ms behind`. A steady number below a second is fine; a
+growing one means the writer can't keep up.
 
-```text
-writer 0: 188 ms behind
-writer 1: 197 ms behind
-```
-
-A steady number below a second is fine. A number that keeps growing means
-the writer can't keep up with its flushes. In `central` mode, each write
-returns only once QuestDB has committed it, so this also includes QuestDB's
-time to commit.
-
-Whether QuestDB applies commits as fast as they arrive:
+Whether QuestDB applies commits as fast as they arrive. A number that keeps
+growing means it's falling behind:
 
 ```sql
 SELECT name, sequencerTxn - writerTxn AS pending_commits
@@ -534,11 +362,8 @@ FROM wal_tables()
 WHERE name LIKE 'load_%';
 ```
 
-A few pending commits come and go. A number that keeps growing means QuestDB
-is falling behind.
-
-How many rows actually arrive, over the last minute, leaving out the newest
-ten seconds that may still be on their way:
+How many rows arrive, over the last minute, leaving out the newest ten
+seconds. Expect 100 IMU rows per second per robot:
 
 ```sql
 SELECT count() / 60 AS imu_rows_per_s, count_distinct(robot_id) AS robots
@@ -546,11 +371,8 @@ FROM load_imu
 WHERE ts IN '$now-70s..$now-10s';
 ```
 
-Expect 100 IMU rows per second per robot. For QuestDB's CPU, use
-`docker stats ros2-questdb-db`, and for its disk, `iostat` on the host.
-
-Increase `--robots` step by step until one of the three stops holding. To
-start each step from empty tables, drop them first:
+Increase `--robots` step by step until one of them stops holding. To start
+each step from empty tables, drop them first:
 
 ```sql
 DROP TABLE load_imu;
@@ -558,17 +380,133 @@ DROP TABLE load_odom;
 DROP TABLE load_battery;
 ```
 
-### What we measured
+## Measured results
 
-QuestDB 10.2.0 on an AWS m8ib.2xlarge (8 vCPUs, 32 GB), with its data on a
-gp3 volume at the gp3 maximum of 80,000 IOPS and 2,000 MiB/s, and the load
-test on c7i.16xlarge machines in the same availability zone. Each step ran on
-empty tables, with the idle thresholds lowered (see
-[Idle workers and CPU](#idle-workers-and-cpu)), and was measured for 90
-seconds after 40 seconds of warm-up. Disk writes are `iostat` samples on the
-QuestDB host.
+Unless noted, QuestDB 10.2.0 ran on an AWS m8ib.2xlarge (8 vCPUs, 32 GB) in
+Docker, with the same settings as the `questdb` service in
+`docker-compose.yml`, and its data on a gp3 volume at the gp3 maximum of 80,000 IOPS and 2,000 MiB/s. Robots and load
+generators ran on c7i.16xlarge machines in the same availability zone. CPU
+figures are `docker stats ros2-questdb-db` samples, where 100% is one core.
+Disk writes are `iostat` samples on the QuestDB host. None of the runs had
+the materialized views from `queries.sql`, which add work on every commit.
+Your numbers will differ, so measure your own setup.
 
-`--mode central --workers 4`:
+### Commit size and merge-append
+
+Each flush is one commit per table, and QuestDB pays per commit, not per row.
+When several robots write to one table, their commits interleave, so many of
+them reach behind rows another robot already wrote. Merge-append writes those
+out-of-order rows without rewriting the rest of the partition.
+
+Write amplification is the number of rows QuestDB writes to disk per row
+committed, from `tables()`:
+
+```sql
+SELECT table_name, table_write_amp_p50, table_write_amp_p99
+FROM tables()
+WHERE table_name LIKE 'robot_%';
+```
+
+| Native path, 5 robots | Flush every 100 ms, merge-append on | Flush every 1 s, merge-append off | Flush every 1 s, merge-append on |
+| --- | --- | --- | --- |
+| Commits per second, per table | 50 | 5 | 5 |
+| IMU write amplification, p50 / p99 | 760 / 1,632 | 612 / 1,208 | 68 / 163 |
+| Odometry write amplification, p50 / p99 | 2,304 / 8,096 | 612 / 1,208 | 304 / 812 |
+| QuestDB CPU | about 47% | about 20% | about 12% |
+
+| Merge-append on | Native, 5 writers, flush every 1 s | rosbridge, 1 writer, flush every 1 s | rosbridge, 1 writer, flush every 100 ms |
+| --- | --- | --- | --- |
+| Commits per second, per table | 5 | 1 | 10 |
+| IMU write amplification, p50 / p99 | 68 / 163 | 1.0 / 26 | 1.0 / 1.0 |
+| Odometry write amplification, p50 / p99 | 304 / 812 | 1.0 / 1.0 | 1.0 / 1.0 |
+| QuestDB CPU | about 12% | about 7% | about 10% |
+
+| 50 robots, flush every 1 s | Native, 50 writers | Native, 50 writers, merge-append off | rosbridge, 1 writer |
+| --- | --- | --- | --- |
+| Commits per second, per table | 50 | 50 | 1 |
+| IMU write amplification, p50 / p99 | 74 / 164 | 2,928 / 7,616 | 1.0 / 5.0 |
+| Odometry write amplification, p50 / p99 | 392 / 816 | 5,856 / 12,160 | 1.0 / 14 |
+| QuestDB CPU | about 56% | about 140% | about 8% |
+
+A single writer's rows mostly arrive in order, so the central ingester can
+commit ten times a second for less than five robots flushing once a second
+cost QuestDB. Fifty robots flushing once a second cost about as much as five
+flushing every 100 ms, because both make 50 commits per second per table.
+
+To reproduce a column, start each run from empty tables and measure for three
+minutes. On the QuestDB machine:
+
+```bash
+docker compose down -v
+MERGE_APPEND=true docker compose up -d questdb tables
+```
+
+For five robots on the same machine, start them with the run's settings, for
+example the 100 ms column:
+
+```bash
+FLUSH_INTERVAL=0.1 docker compose up -d
+```
+
+and the rosbridge columns, with the central ingester's flush set on its
+command line:
+
+```bash
+NATIVE_INGEST=false docker compose up -d
+docker compose --profile bridge run -d --name ros2-questdb-bridge-ingest-test \
+  bridge-ingest python rosbridge_ingest.py --flush-interval 0.1
+```
+
+For fifty robots, or robots on another machine, `fleet.py` writes a Compose
+file for any number of robots, using the images `docker compose build` made:
+
+```bash
+docker compose build
+python3 fleet.py --robots 50 --path native --flush-interval 1 --questdb <questdb-host>
+docker compose -f fleet.yml up -d
+```
+
+`--path bridge` starts the robots without their native ingester, plus one
+central `rosbridge_ingest.py` for all of them. Leave out `--questdb` to write
+to the QuestDB started by `docker-compose.yml` on the same machine. Stop the
+fleet with `docker compose -f fleet.yml down`.
+
+After three minutes, read write amplification with the query above and
+QuestDB's CPU with `docker stats ros2-questdb-db`.
+
+### Network drop
+
+We disconnected `robot_02` for 76 seconds, with both paths running, each
+writing its own set of tables:
+
+```bash
+docker network disconnect ros2-questdb_default ros2-questdb-robot-02
+# 76 seconds later
+docker network connect ros2-questdb_default ros2-questdb-robot-02
+```
+
+| Path | `robot_02` IMU rows over the 133 seconds around the drop | Other robots |
+| --- | --- | --- |
+| Native | 13,324 | 13,324 to 13,325 |
+
+On the rosbridge path, rosbridge logged `Write queue full, dropping outgoing
+message` 99 times, and resumed `robot_02` about 28 seconds after the network
+came back, so QuestDB's gap was 95 seconds. With recording on, over a window
+of 196 seconds around the drop:
+
+| `robot_02` | IMU rows | `robot_01`, never dropped |
+| --- | --- | --- |
+| Before the backfill | 6,575 | 16,065 |
+| After the backfill | 16,061 | 16,065 |
+
+The backfill wrote 11,478 rows across the three tables in 1.6 seconds,
+including the container start. This backfill run was local, on Docker
+Desktop on Apple silicon, on the rosbridge path only.
+
+### Load test, central writers
+
+`--mode central --workers 4`, each step from empty tables, measured for 90
+seconds after 40 seconds of warm-up:
 
 | Robots | Rows per second | QuestDB CPU | Disk writes | Pending commits | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -578,18 +516,27 @@ QuestDB host.
 | 70,000 | 7.48 of 8.47 million | about 3.2 cores | about 1,250 MB/s | IMU 56 to 164 | Falling behind |
 
 Past 50,000 robots the IMU table fell behind while the other two didn't,
-with the disk and most of the CPU still free. The fleet was then split across
-two sets of tables, `load_a_` and `load_b_`, by running two load generators
-with `--robots`, `--first-robot` and `--table-prefix`, two writers each:
+with the disk and most of the CPU still free. We then split the fleet across
+two sets of tables, running two load generators, two writers each:
+
+```bash
+# first generator
+python load_test.py --mode central --robots 35000 --workers 2 --table-prefix load_a_
+# second generator
+python load_test.py --mode central --robots 35000 --workers 2 --first-robot 35000 --table-prefix load_b_
+```
 
 | Robots, two sets of tables | Rows per second | QuestDB CPU | Disk writes | Pending commits | Result |
 | --- | --- | --- | --- | --- | --- |
 | 70,000 | 8.45 million | about 2.7 cores | about 1,670 MB/s | About 10, steady | Kept up, disk 99% busy |
 | 80,000 | 9.47 of 9.68 million | about 3.5 cores | about 1,640 MB/s | Under 15 | Writers falling behind, disk 99% busy |
 
-`--mode robots --workers 32`, with the connection and WAL writer limits
+### Load test, one writer per robot
+
+`--mode robots --workers 32`, with the connection and WAL writer limits from
+[Fleets of hundreds of robots or more](#fleets-of-hundreds-of-robots-or-more)
 raised. Up to 1,000 robots from one load generator, and from two above that.
-Commits per second are measured, from `wal_tables()`:
+Commits per second are from `wal_tables()`:
 
 | Robots | Flush every | Rows per second | Commits per second | QuestDB CPU | Pending commits | IMU write amp, p50 / p99 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -602,43 +549,38 @@ Commits per second are measured, from `wal_tables()`:
 | 1,000 | 10 s | 121,000 | 300 | about 3.1 cores | 0 to 4 | 504 / 1,304 |
 | 2,000 | 10 s | 242,000 | 600 | about 5.4 cores | IMU 6 to 81 | 428 / 1,824 |
 
-The 2,000-robot, 1 s step ran for three minutes from the moment the writers
-started, to check that its queue didn't grow: it held at about two seconds'
-worth of commits, and QuestDB applied every row and every commit as fast as
-they arrived. Its low write amplification is a side effect of that queue:
-QuestDB applies a backlog of commits together, as one sorted block. The disk
-wrote under 130 MB/s in every `--mode robots` step, so the limit there is the
-work QuestDB does per commit, not the hardware.
+The 2,000-robot, 1 s step ran for three minutes to check that its queue
+didn't grow: it held at about two seconds' worth of commits, and QuestDB
+applied every row. Its low write amplification comes from that queue, since
+QuestDB applies a backlog of commits together as one sorted block. The disk
+wrote under 130 MB/s in every step, so the limit here is the work QuestDB
+does per commit, not the hardware.
 
 Flushing every 10 seconds sends the same rows in a tenth of the commits, but
-each commit reaches 10 seconds back, behind rows other robots already wrote,
-so more of it is out of order. Write amplification rose accordingly, and at
-2,000 robots it cost more CPU than flushing every second.
+each commit reaches 10 seconds back, behind rows other robots already wrote.
+Write amplification rose, and at 2,000 robots it cost more CPU than flushing
+every second.
 
-### Idle workers and CPU
+## Files
 
-QuestDB's worker threads spin for a while before sleeping when they run out of
-work. With commits arriving continuously, they rarely get to sleep, so with
-the default settings QuestDB's CPU reads several times higher than the work
-needs: about 375% instead of 47% for five robots flushing every 100 ms, and
-about 51% instead of 12% flushing every second. Lowering the idle thresholds
-lets them sleep sooner, which gave all the figures above:
+| File | Purpose |
+| --- | --- |
+| `docker-compose.yml` | QuestDB, the table setup, five robots, the central ingester, the backfill and the load test |
+| `robot.launch.py` | Everything on one robot: the simulator, rosbridge, the native ingester and the rosbag recorder |
+| `robot_sim.py` | ROS 2 node standing in for a robot's drivers |
+| `native_ingest.py` | ROS 2 node on the robot, writing its telemetry to QuestDB |
+| `rosbridge_ingest.py` | Central client writing every robot's telemetry to QuestDB through rosbridge |
+| `rosbag_backfill.py` | Fills a robot's gaps in QuestDB from its rosbag files |
+| `tables.py` | Table definitions, and a script that creates them |
+| `queries.sql` | Example queries and materialized views |
+| `dashboard.json` | Web Console dashboard |
+| `fleet.py` | Writes a Compose file for a fleet of any size |
+| `load_test.py` | Synthetic fleet, with no ROS, to find how much QuestDB can ingest |
+| `Dockerfile` | Robot image: ROS 2 Jazzy, rosbridge and the QuestDB Python client |
+| `Dockerfile.bridge`, `requirements.txt` | Python image for the central ingester, the backfill and the table setup |
+| `Dockerfile.loadtest`, `requirements-loadtest.txt` | Python image for the load test |
+| `ingest-paths.svg` | The diagram above |
 
-```bash
-QDB_SHARED_WORKER_NAP_THRESHOLD=100        # default 7000
-QDB_SHARED_WORKER_SLEEP_THRESHOLD=1000     # default 10000
-QDB_WAL_APPLY_WORKER_NAP_THRESHOLD=100     # default 7000
-QDB_WAL_APPLY_WORKER_SLEEP_THRESHOLD=1000  # default 10000
-```
-
-## About the numbers
-
-QuestDB 10.2.0 ran on an AWS m8ib.2xlarge (8 vCPUs, 32 GB) with a gp3 volume
-at 80,000 IOPS and 2,000 MiB/s, and the robots on a c7i.16xlarge in the same
-availability zone. The load test figures used the setup described in
-[What we measured](#what-we-measured). We
-measured without the materialized views from `queries.sql`, which add the
-work of refreshing them on every commit. CPU figures are `docker stats`
-samples, where 100% is one core, all measured with the worker idle thresholds
-lowered (see [Idle workers and CPU](#idle-workers-and-cpu)). Your numbers
-will differ, so measure your own setup.
+Tested with QuestDB 10.2.0, ROS 2 Jazzy, the `questdb` Python client 6.1.0,
+`roslibpy` 2.1.0, `mcap` 1.6.0 and `mcap-ros2-support` 0.6.0. The images
+build for amd64 and arm64.
