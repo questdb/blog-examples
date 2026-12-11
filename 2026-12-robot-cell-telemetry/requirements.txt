@@ -1,0 +1,6 @@
+questdb==6.1.0
+numpy==2.5.5
+paho-mqtt==2.2.0
+asyncua==2.1.0
+# Universal Robots' own RTDE client, which isn't on PyPI
+urrtde @ git+https://github.com/UniversalRobots/RTDE_Python_Client_Library.git@v2.7.12

@@ -1,0 +1,34 @@
+# Iggy -> QuestDB. Reads the cell/robot-state topic and writes each JSON
+# message as a row of the palletizer table, over QWP.
+
+type = "sink"
+key = "questdb_cell"
+enabled = true
+version = 1
+name = "QuestDB sink, robot cell"
+path = "/plugins/libiggy_connector_questdb_sink"
+
+[[streams]]
+stream = "cell"
+topics = ["robot-state"]
+schema = "json"
+batch_length = 1000
+consumer_group = "questdb_sink"
+
+[delivery]
+# Store the topic offset only after QuestDB has acknowledged the rows, and
+# send a failed batch again. A batch sent twice is harmless, because
+# palletizer deduplicates on (ts, robot_id).
+guarantee = "at_least_once"
+
+[plugin_config]
+connection_string = "ws::addr=questdb:9000;"
+table = "palletizer"
+# Use the time the controller took the reading, from the message itself.
+timestamp_source = "payload"
+timestamp_field = "ts"
+timestamp_unit = "nanos"
+symbol_columns = ["robot_id", "controller_state", "op_mode", "program_state"]
+include_stream_column = false
+include_topic_column = false
+batch_size = 1000

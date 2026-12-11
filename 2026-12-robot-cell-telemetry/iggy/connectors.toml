@@ -1,0 +1,17 @@
+# Iggy connectors runtime: where the Iggy server is, and where the connector
+# files live. Each file in config_dir is one source or one sink.
+
+[iggy]
+address = "iggy:8090"
+username = "iggy"
+password = "iggy"
+
+[state]
+path = "/app/state"
+
+[connectors]
+config_type = "local"
+config_dir = "/app/connectors"
+
+[logging]
+format = "text"
