@@ -1,0 +1,30 @@
+# MQTT -> Iggy. Subscribes to the state topic of every robot in the cell and
+# appends each message, as it arrived, to the cell/robot-state topic.
+
+type = "source"
+key = "mqtt_cell"
+enabled = true
+version = 1
+name = "MQTT source, robot cell"
+path = "/plugins/libiggy_connector_mqtt_source"
+plugin_config_format = "json"
+
+[[streams]]
+stream = "cell"
+topic = "robot-state"
+schema = "raw"
+batch_length = 100
+linger_time = "5ms"
+
+[plugin_config]
+broker_url = "mqtt://mosquitto:1883"
+subscriptions = ["cell/+/state"]
+protocol = "mqtt5"
+qos = 1
+# A fixed client id and a persistent session: while this connector is down,
+# the broker keeps the messages for it, and sends them when it reconnects.
+client_id = "iggy-mqtt-source-cell"
+clean_start = false
+session_expiry_interval = 3600
+batch_size = 100
+batch_timeout = "10ms"

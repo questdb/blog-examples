@@ -1,0 +1,63 @@
+# Apache Iggy server and connectors runtime, with the MQTT source and the
+# QuestDB sink plugins.
+#
+# The QuestDB sink isn't in a tagged connectors release yet, so this builds
+# both from pinned commits: the connectors at IGGY_CONNECTORS_REV, and the
+# server at the Iggy core commit that those connectors pin in their
+# Cargo.toml, so client and server speak the same protocol. Once a release
+# ships the QuestDB sink, use the official images instead.
+#
+# Build targets: `iggy-server` and `iggy-connect`. The first build compiles
+# both from source and takes a while.
+
+ARG RUST_IMAGE=rust:1.100-trixie
+
+FROM ${RUST_IMAGE} AS build
+ARG IGGY_CORE_REV=b2be19aefcf7c75d228426a71a8e29f908b1916f
+ARG IGGY_CONNECTORS_REV=5c26e762acb7f86353db008905c2046e24c7c0ef
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        clang cmake git libhwloc-dev libudev-dev pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+# Release builds without LTO: much faster to compile, and fast enough here.
+ENV CARGO_PROFILE_RELEASE_LTO=false \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo install --locked --git https://github.com/apache/iggy \
+        --rev ${IGGY_CORE_REV} --root /out --bin iggy-server server
+RUN git clone https://github.com/apache/iggy-connectors /src \
+    && git -C /src checkout ${IGGY_CONNECTORS_REV}
+WORKDIR /src
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/src/target \
+    cargo build --locked --release \
+        -p iggy-connectors \
+        -p iggy_connector_mqtt_source \
+        -p iggy_connector_questdb_sink \
+    && mkdir -p /out/bin /out/plugins \
+    && cp target/release/iggy-connectors /out/bin/ \
+    && cp target/release/libiggy_connector_mqtt_source.so \
+          target/release/libiggy_connector_questdb_sink.so /out/plugins/
+
+FROM debian:trixie-slim AS iggy-server
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates libhwloc15 liblzma5 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/bin/iggy-server /usr/local/bin/iggy-server
+# Listen on every interface inside the container, as Iggy's own image does.
+ENV IGGY_HTTP_ADDRESS=0.0.0.0:3000 \
+    IGGY_QUIC_ADDRESS=0.0.0.0:8080 \
+    IGGY_TCP_ADDRESS=0.0.0.0:8090 \
+    IGGY_WEBSOCKET_ADDRESS=0.0.0.0:8092
+WORKDIR /
+ENTRYPOINT ["iggy-server"]
+
+FROM debian:trixie-slim AS iggy-connect
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates libhwloc15 liblzma5 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/bin/iggy-connectors /usr/local/bin/iggy-connectors
+COPY --from=build /out/plugins/ /plugins/
+WORKDIR /app
+ENTRYPOINT ["iggy-connectors"]

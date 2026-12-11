@@ -1,0 +1,193 @@
+name: robot-cell
+
+# A robot cell with three arms, each collected over the protocol it offers:
+#
+#   MQTT     palletizing arm (simulated) -> Mosquitto -> Apache Iggy
+#            (MQTT source, QuestDB sink) -> QuestDB
+#   OPC UA   machine-tending arm (simulated, OPC UA Robotics layout)
+#            -> opcua_ingest.py -> QuestDB
+#   RTDE     Universal Robots UR5e (URSim) -> rtde_ingest.py -> QuestDB
+
+x-app: &app
+  image: robot-cell/app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+
+x-iggy-build: &iggy-build
+  context: .
+  dockerfile: Dockerfile.iggy
+
+services:
+  questdb:
+    image: questdb/questdb:10.2.0
+    container_name: robot-cell-questdb
+    ports:
+      - "9000:9000" # Web Console, REST and QWP
+    environment:
+      QDB_TELEMETRY_ENABLED: "false"
+    volumes:
+      - questdb-data:/var/lib/questdb
+    restart: unless-stopped
+
+  # Creates the tables once, then exits.
+  tables:
+    <<: *app
+    container_name: robot-cell-tables
+    command: python tables.py --conf "ws::addr=questdb:9000;"
+    depends_on: [questdb]
+    restart: "no"
+
+  # --- MQTT ---------------------------------------------------------------
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    container_name: robot-cell-mosquitto
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    restart: unless-stopped
+
+  palletizer-sim:
+    <<: *app
+    container_name: robot-cell-palletizer-sim
+    command: python palletizer_sim.py
+    environment:
+      MQTT_BROKER: mosquitto
+    depends_on: [mosquitto]
+
+  iggy:
+    image: robot-cell/iggy-server
+    build:
+      <<: *iggy-build
+      target: iggy-server
+    container_name: robot-cell-iggy
+    # Iggy uses io_uring, which needs these inside a container.
+    cap_add: [SYS_NICE]
+    security_opt: [seccomp:unconfined]
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    environment:
+      IGGY_ROOT_USERNAME: iggy
+      IGGY_ROOT_PASSWORD: iggy
+      IGGY_NODE_ADVERTISED_ADDRESS: iggy
+    ports:
+      - "3000:3000" # HTTP API
+      - "8090:8090" # TCP
+    volumes:
+      - iggy-data:/local_data
+    restart: unless-stopped
+
+  iggy-connect:
+    image: robot-cell/iggy-connect
+    build:
+      <<: *iggy-build
+      target: iggy-connect
+    container_name: robot-cell-iggy-connect
+    environment:
+      IGGY_CONNECTORS_CONFIG_PATH: /app/connectors.toml
+    volumes:
+      - ./iggy/connectors.toml:/app/connectors.toml:ro
+      - ./iggy/connectors:/app/connectors:ro
+      - iggy-connect-state:/app/state
+    depends_on:
+      iggy:
+        condition: service_started
+      mosquitto:
+        condition: service_started
+      tables:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # The other way to collect MQTT: one Python process with an MQTT client
+  # and a QuestDB client. Writes the same table as the Iggy pipeline. Run it
+  # instead of iggy-connect with: docker compose --profile python-mqtt up -d
+  mqtt-ingest:
+    <<: *app
+    container_name: robot-cell-mqtt-ingest
+    command: python mqtt_ingest.py
+    environment:
+      MQTT_BROKER: mosquitto
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;"
+    depends_on:
+      tables:
+        condition: service_completed_successfully
+    profiles: [python-mqtt]
+
+  # --- OPC UA -------------------------------------------------------------
+
+  tending-arm-sim:
+    <<: *app
+    container_name: robot-cell-tending-arm-sim
+    command: python tending_arm_sim.py
+    ports:
+      - "4840:4840"
+
+  opcua-ingest:
+    <<: *app
+    container_name: robot-cell-opcua-ingest
+    command: python opcua_ingest.py
+    environment:
+      OPCUA_ENDPOINT: opc.tcp://tending-arm-sim:4840/
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;"
+    depends_on:
+      tending-arm-sim:
+        condition: service_started
+      tables:
+        condition: service_completed_successfully
+
+  # --- Universal Robots arm over RTDE -------------------------------------
+
+  # Universal Robots' simulator: the real controller software and PolyScope,
+  # with RTDE on 30004. The image is x86-64 only; on Apple silicon Docker
+  # runs it under emulation, which is slower to boot. PolyScope is on
+  # http://localhost:6080/vnc.html
+  ursim:
+    image: universalrobots/ursim_e-series:5.26
+    platform: linux/amd64
+    container_name: robot-cell-ursim
+    environment:
+      ROBOT_MODEL: UR5
+    ports:
+      - "6080:6080" # PolyScope in a browser
+      - "29999:29999" # dashboard server
+      - "30002:30002" # secondary interface, for URScript
+      - "30004:30004" # RTDE
+    restart: unless-stopped
+
+  # Powers the arm on and starts a pick-and-place loop, then exits.
+  arm-driver:
+    <<: *app
+    container_name: robot-cell-arm-driver
+    command: python arm_driver.py
+    environment:
+      ROBOT_HOST: ursim
+    depends_on: [ursim]
+    restart: on-failure
+
+  rtde-ingest:
+    <<: *app
+    container_name: robot-cell-rtde-ingest
+    command: python rtde_ingest.py
+    environment:
+      ROBOT_HOST: ursim
+      ROBOT_ID: ur5e-01
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;"
+    depends_on:
+      ursim:
+        condition: service_started
+      tables:
+        condition: service_completed_successfully
+
+volumes:
+  questdb-data:
+    name: robot-cell-questdb-data
+  mosquitto-data:
+    name: robot-cell-mosquitto-data
+  iggy-data:
+    name: robot-cell-iggy-data
+  iggy-connect-state:
+    name: robot-cell-iggy-connect-state
