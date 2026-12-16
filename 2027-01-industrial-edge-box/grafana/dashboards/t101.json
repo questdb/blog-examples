@@ -1,0 +1,371 @@
+{
+  "uid": "t101",
+  "title": "T-101 historian",
+  "timezone": "browser",
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Level and flows",
+      "datasource": {
+        "uid": "questdb",
+        "type": "questdb-questdb-datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "questdb",
+            "type": "questdb-questdb-datasource"
+          },
+          "format": 1,
+          "rawSql": "SELECT timestamp AS time, level, inflow, outflow FROM ( SELECT * FROM ( SELECT timestamp, tag_name, avg(number_value) AS v FROM scada_history WHERE $__timeFilter(timestamp) AND tag_name IN ('level', 'inflow', 'outflow') SAMPLE BY $__interval ) PIVOT (avg(v) FOR tag_name IN ('level', 'inflow', 'outflow') GROUP BY timestamp) ) ORDER BY time"
+        }
+      ],
+      "interval": "10s",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "inflow"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Inflow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "outflow"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Outflow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Level"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Inflow|Outflow"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "m³/h"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Now",
+      "datasource": {
+        "uid": "questdb",
+        "type": "questdb-questdb-datasource"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "questdb",
+            "type": "questdb-questdb-datasource"
+          },
+          "format": 1,
+          "rawSql": "SELECT tag_name, number_value FROM scada_history WHERE timestamp IN '$now-5m..$now' AND tag_name IN ('level', 'motor_current', 'pump_starts') LATEST ON timestamp PARTITION BY tag_name"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "transformations": [
+        {
+          "id": "rowsToFields",
+          "options": {}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Level"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "motor_current"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "P-101 current"
+              },
+              {
+                "id": "unit",
+                "value": "amp"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pump_starts"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "P-101 starts"
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "P-101 running current",
+      "datasource": {
+        "uid": "questdb",
+        "type": "questdb-questdb-datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "questdb",
+            "type": "questdb-questdb-datasource"
+          },
+          "format": 1,
+          "rawSql": "SELECT timestamp AS time, avg(number_value) AS running_amps FROM scada_history WHERE $__timeFilter(timestamp) AND tag_name = 'motor_current' AND number_value >= 5 AND number_value <= 35 SAMPLE BY $__interval"
+        }
+      ],
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "decimals": 1,
+          "custom": {
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 21
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Trips and alarms",
+      "datasource": {
+        "uid": "questdb",
+        "type": "questdb-questdb-datasource"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 9,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "questdb",
+            "type": "questdb-questdb-datasource"
+          },
+          "format": 1,
+          "rawSql": "WITH alarms AS ( SELECT timestamp, number_value::int AS word, lag(number_value::int) OVER (ORDER BY timestamp) AS prev_word FROM scada_history WHERE $__timeFilter(timestamp) AND tag_name = 'alarm_word' ) SELECT timestamp AS time, CASE WHEN (word & 1) = 1 AND (prev_word & 1) = 0 THEN 'P-101 overload trip' WHEN (word & 8) = 8 AND (prev_word & 8) = 0 THEN 'P-101 failed to start' WHEN (word & 2) = 2 AND (prev_word & 2) = 0 THEN 'T-101 level high-high' END AS event FROM alarms WHERE ((word & 1) = 1 AND (prev_word & 1) = 0) OR ((word & 8) = 8 AND (prev_word & 8) = 0) OR ((word & 2) = 2 AND (prev_word & 2) = 0) ORDER BY time DESC"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "barchart",
+      "title": "P-101 starts and run minutes per hour",
+      "datasource": {
+        "uid": "questdb",
+        "type": "questdb-questdb-datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "questdb",
+            "type": "questdb-questdb-datasource"
+          },
+          "format": 1,
+          "rawSql": "WITH runs AS ( SELECT timestamp, number_value AS running, lag(number_value) OVER (ORDER BY timestamp) AS was_running, lead(timestamp) OVER (ORDER BY timestamp) AS next_ts FROM scada_history WHERE $__timeFilter(timestamp) AND tag_name = 'pump_running' ), hourly AS ( SELECT timestamp, sum(CASE WHEN running = 1 AND was_running = 0 THEN 1 ELSE 0 END) AS starts, sum(CASE WHEN running = 1 THEN (next_ts::long - timestamp::long) / 60000000.0 ELSE 0 END) AS run_minutes FROM runs SAMPLE BY 1h ) SELECT timestamp AS time, starts, run_minutes FROM hourly"
+        }
+      ],
+      "timeFrom": "24h",
+      "options": {
+        "xField": "time",
+        "showValue": "auto",
+        "groupWidth": 0.7
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "starts"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Starts"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "run_minutes"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Run minutes"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

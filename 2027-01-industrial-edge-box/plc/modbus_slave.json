@@ -1,0 +1,24 @@
+{
+  "network_configuration": {
+    "host": "0.0.0.0",
+    "port": 502
+  },
+  "buffer_mapping": {
+    "holding_registers": {
+      "qw_count": 5,
+      "mw_count": 0,
+      "md_count": 0,
+      "ml_count": 0
+    },
+    "coils": {
+      "qx_bits": 11,
+      "mx_bits": 0
+    },
+    "discrete_inputs": {
+      "ix_bits": 3
+    },
+    "input_registers": {
+      "iw_count": 4
+    }
+  }
+}
