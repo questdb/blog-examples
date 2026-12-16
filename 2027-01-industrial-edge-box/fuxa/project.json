@@ -1,0 +1,1131 @@
+{
+ "version": "1.01",
+ "name": "T-101 edge box",
+ "server": {
+  "name": "FUXA Server",
+  "id": "0",
+  "type": "FuxaServer",
+  "property": {}
+ },
+ "devices": {
+  "plc": {
+   "id": "plc",
+   "name": "plc",
+   "type": "ModbusTCP",
+   "enabled": true,
+   "polling": 500,
+   "property": {
+    "address": "openplc:502",
+    "slaveid": "1"
+   },
+   "tags": {
+    "level": {
+     "id": "level",
+     "name": "level",
+     "label": "level",
+     "description": "LT-101 tank level, %",
+     "type": "Int16",
+     "memaddress": "300000",
+     "address": "1",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "inflow": {
+     "id": "inflow",
+     "name": "inflow",
+     "label": "inflow",
+     "description": "FT-101 inflow, m3/h",
+     "type": "Int16",
+     "memaddress": "300000",
+     "address": "2",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "outflow": {
+     "id": "outflow",
+     "name": "outflow",
+     "label": "outflow",
+     "description": "FT-102 outflow, m3/h",
+     "type": "Int16",
+     "memaddress": "300000",
+     "address": "3",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "motor_current": {
+     "id": "motor_current",
+     "name": "motor_current",
+     "label": "motor_current",
+     "description": "P-101 motor current, A",
+     "type": "Int16",
+     "memaddress": "300000",
+     "address": "4",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "pump_running": {
+     "id": "pump_running",
+     "name": "pump_running",
+     "label": "pump_running",
+     "description": "P-101 run feedback",
+     "type": "Bool",
+     "memaddress": "100000",
+     "address": "1",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "pump_tripped": {
+     "id": "pump_tripped",
+     "name": "pump_tripped",
+     "label": "pump_tripped",
+     "description": "P-101 overload relay tripped",
+     "type": "Bool",
+     "memaddress": "100000",
+     "address": "2",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "level_hh": {
+     "id": "level_hh",
+     "name": "level_hh",
+     "label": "level_hh",
+     "description": "LSHH-101 high-high switch",
+     "type": "Bool",
+     "memaddress": "100000",
+     "address": "3",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "pump_cmd": {
+     "id": "pump_cmd",
+     "name": "pump_cmd",
+     "label": "pump_cmd",
+     "description": "P-101 run command",
+     "type": "Bool",
+     "memaddress": "000000",
+     "address": "1",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "hmi_reset": {
+     "id": "hmi_reset",
+     "name": "hmi_reset",
+     "label": "hmi_reset",
+     "description": "HMI reset, momentary",
+     "type": "Bool",
+     "memaddress": "000000",
+     "address": "9",
+     "divisor": 1
+    },
+    "hmi_manual": {
+     "id": "hmi_manual",
+     "name": "hmi_manual",
+     "label": "hmi_manual",
+     "description": "HMI manual mode",
+     "type": "Bool",
+     "memaddress": "000000",
+     "address": "10",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "hmi_manual_run": {
+     "id": "hmi_manual_run",
+     "name": "hmi_manual_run",
+     "label": "hmi_manual_run",
+     "description": "HMI manual run",
+     "type": "Bool",
+     "memaddress": "000000",
+     "address": "11",
+     "divisor": 1
+    },
+    "state": {
+     "id": "state",
+     "name": "state",
+     "label": "state",
+     "description": "0 idle, 1 filling, 2 manual, 3 fault",
+     "type": "Int16",
+     "memaddress": "400000",
+     "address": "1",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "alarm_word": {
+     "id": "alarm_word",
+     "name": "alarm_word",
+     "label": "alarm_word",
+     "description": "bit 0 trip, 1 high-high, 2 low, 3 fail to start",
+     "type": "Int16",
+     "memaddress": "400000",
+     "address": "2",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "pump_starts": {
+     "id": "pump_starts",
+     "name": "pump_starts",
+     "label": "pump_starts",
+     "description": "P-101 starts since PLC start",
+     "type": "Int16",
+     "memaddress": "400000",
+     "address": "3",
+     "divisor": 1,
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "sp_start": {
+     "id": "sp_start",
+     "name": "sp_start",
+     "label": "sp_start",
+     "description": "start filling at or below, %",
+     "type": "Int16",
+     "memaddress": "400000",
+     "address": "4",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    },
+    "sp_stop": {
+     "id": "sp_stop",
+     "name": "sp_stop",
+     "label": "sp_stop",
+     "description": "stop filling at or above, %",
+     "type": "Int16",
+     "memaddress": "400000",
+     "address": "5",
+     "divisor": 1,
+     "scale": {
+      "mode": "linear",
+      "rawLow": 0,
+      "rawHigh": 1000,
+      "scaledLow": 0,
+      "scaledHigh": 100
+     },
+     "daq": {
+      "enabled": true,
+      "changed": true,
+      "interval": 1,
+      "restored": false
+     }
+    }
+   }
+  }
+ },
+ "alarms": [
+  {
+   "name": "P-101 overload",
+   "property": {
+    "variableId": "alarm_word",
+    "bitmask": 1
+   },
+   "highhigh": {
+    "enabled": true,
+    "checkdelay": 1,
+    "timedelay": 0,
+    "min": 1,
+    "max": 1,
+    "text": "P-101 motor overload trip",
+    "group": "T-101",
+    "ackmode": "ackpassive"
+   }
+  },
+  {
+   "name": "T-101 high-high",
+   "property": {
+    "variableId": "alarm_word",
+    "bitmask": 2
+   },
+   "highhigh": {
+    "enabled": true,
+    "checkdelay": 1,
+    "timedelay": 0,
+    "min": 1,
+    "max": 1,
+    "text": "T-101 level high-high (LSHH-101)",
+    "group": "T-101",
+    "ackmode": "ackpassive"
+   }
+  },
+  {
+   "name": "T-101 low",
+   "property": {
+    "variableId": "alarm_word",
+    "bitmask": 4
+   },
+   "low": {
+    "enabled": true,
+    "checkdelay": 1,
+    "timedelay": 0,
+    "min": 1,
+    "max": 1,
+    "text": "T-101 level low",
+    "group": "T-101",
+    "ackmode": "float"
+   }
+  },
+  {
+   "name": "P-101 fail to start",
+   "property": {
+    "variableId": "alarm_word",
+    "bitmask": 8
+   },
+   "highhigh": {
+    "enabled": true,
+    "checkdelay": 1,
+    "timedelay": 0,
+    "min": 1,
+    "max": 1,
+    "text": "P-101 commanded but no run feedback",
+    "group": "T-101",
+    "ackmode": "ackpassive"
+   }
+  }
+ ],
+ "charts": [
+  {
+   "id": "c_t101",
+   "name": "T-101",
+   "lines": [
+    {
+     "id": "level",
+     "name": "Level %",
+     "device": "plc",
+     "color": "#4f86c6",
+     "yaxis": 1
+    },
+    {
+     "id": "inflow",
+     "name": "Inflow m\u00b3/h",
+     "device": "plc",
+     "color": "#2f9e44",
+     "yaxis": 1
+    },
+    {
+     "id": "outflow",
+     "name": "Outflow m\u00b3/h",
+     "device": "plc",
+     "color": "#7048e8",
+     "yaxis": 1
+    },
+    {
+     "id": "motor_current",
+     "name": "P-101 A",
+     "device": "plc",
+     "color": "#e8590c",
+     "yaxis": 1
+    }
+   ]
+  }
+ ],
+ "hmi": {
+  "views": [
+   {
+    "id": "v_t101",
+    "name": "T-101",
+    "profile": {
+     "width": 1280,
+     "height": 776,
+     "bkcolor": "#c9ccd0"
+    },
+    "items": {
+     "GSE_t101001": {
+      "id": "GSE_t101001",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "state",
+      "property": {
+       "variableId": "state",
+       "variable": "state",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 0,
+         "max": 0,
+         "color": "#f8f9fa"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": -1,
+         "color": "#5c636a"
+        },
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#5c636a"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101003": {
+      "id": "GSE_t101003",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "state",
+      "property": {
+       "variableId": "state",
+       "variable": "state",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 1,
+         "color": "#40c057"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#5c636a"
+        },
+        {
+         "type": "range",
+         "min": 2,
+         "max": 65535,
+         "color": "#5c636a"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101005": {
+      "id": "GSE_t101005",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "state",
+      "property": {
+       "variableId": "state",
+       "variable": "state",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 2,
+         "max": 2,
+         "color": "#f2b705"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 1,
+         "color": "#5c636a"
+        },
+        {
+         "type": "range",
+         "min": 3,
+         "max": 65535,
+         "color": "#5c636a"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101007": {
+      "id": "GSE_t101007",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "state",
+      "property": {
+       "variableId": "state",
+       "variable": "state",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 3,
+         "max": 3,
+         "color": "#d62828"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 2,
+         "color": "#5c636a"
+        },
+        {
+         "type": "range",
+         "min": 4,
+         "max": 65535,
+         "color": "#5c636a"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101009": {
+      "id": "GSE_t101009",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "pump_running",
+      "property": {
+       "variableId": "pump_running",
+       "variable": "pump_running",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 1,
+         "color": "#2f9e44"
+        },
+        {
+         "type": "range",
+         "min": 0,
+         "max": 0,
+         "color": "#eef0f2"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "VAL_t101011": {
+      "id": "VAL_t101011",
+      "type": "svg-ext-value",
+      "name": "motor_current",
+      "property": {
+       "variableId": "motor_current",
+       "variable": "motor_current",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "A",
+         "fractionDigits": 1
+        }
+       ]
+      },
+      "label": "Value"
+     },
+     "VAL_t101013": {
+      "id": "VAL_t101013",
+      "type": "svg-ext-value",
+      "name": "inflow",
+      "property": {
+       "variableId": "inflow",
+       "variable": "inflow",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "m\u00b3/h",
+         "fractionDigits": 1
+        }
+       ]
+      },
+      "label": "Value"
+     },
+     "GXP_t101015": {
+      "id": "GXP_t101015",
+      "type": "svg-ext-gauge_progress",
+      "name": "level",
+      "property": {
+       "variableId": "level",
+       "variable": "level",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "minmax",
+         "min": 0,
+         "max": 100,
+         "style": [
+          false,
+          false
+         ],
+         "color": "#4f86c6"
+        }
+       ]
+      },
+      "label": "HtmlProgress"
+     },
+     "GSE_t101016": {
+      "id": "GSE_t101016",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "level_hh",
+      "property": {
+       "variableId": "level_hh",
+       "variable": "level_hh",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#d62828"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#aeb4ba"
+        }
+       ]
+      },
+      "label": "HtmlSemaphore"
+     },
+     "VAL_t101018": {
+      "id": "VAL_t101018",
+      "type": "svg-ext-value",
+      "name": "level",
+      "property": {
+       "variableId": "level",
+       "variable": "level",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "%",
+         "fractionDigits": 1
+        }
+       ]
+      },
+      "label": "Value"
+     },
+     "VAL_t101020": {
+      "id": "VAL_t101020",
+      "type": "svg-ext-value",
+      "name": "outflow",
+      "property": {
+       "variableId": "outflow",
+       "variable": "outflow",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "m\u00b3/h",
+         "fractionDigits": 1
+        }
+       ]
+      },
+      "label": "Value"
+     },
+     "HXB_t101022": {
+      "id": "HXB_t101022",
+      "type": "svg-ext-html_button",
+      "name": "AUTO",
+      "property": {
+       "variableId": "hmi_manual",
+       "variable": "hmi_manual",
+       "variableSrc": "plc",
+       "events": [
+        {
+         "type": "click",
+         "action": "onSetValue",
+         "actparam": "0"
+        }
+       ],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": []
+      },
+      "label": "HtmlButton"
+     },
+     "HXB_t101023": {
+      "id": "HXB_t101023",
+      "type": "svg-ext-html_button",
+      "name": "MANUAL",
+      "property": {
+       "variableId": "hmi_manual",
+       "variable": "hmi_manual",
+       "variableSrc": "plc",
+       "events": [
+        {
+         "type": "click",
+         "action": "onSetValue",
+         "actparam": "1"
+        }
+       ],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": []
+      },
+      "label": "HtmlButton"
+     },
+     "HXB_t101024": {
+      "id": "HXB_t101024",
+      "type": "svg-ext-html_button",
+      "name": "START",
+      "property": {
+       "variableId": "hmi_manual_run",
+       "variable": "hmi_manual_run",
+       "variableSrc": "plc",
+       "events": [
+        {
+         "type": "click",
+         "action": "onSetValue",
+         "actparam": "1"
+        }
+       ],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": []
+      },
+      "label": "HtmlButton"
+     },
+     "HXB_t101025": {
+      "id": "HXB_t101025",
+      "type": "svg-ext-html_button",
+      "name": "STOP",
+      "property": {
+       "variableId": "hmi_manual_run",
+       "variable": "hmi_manual_run",
+       "variableSrc": "plc",
+       "events": [
+        {
+         "type": "click",
+         "action": "onSetValue",
+         "actparam": "0"
+        }
+       ],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": []
+      },
+      "label": "HtmlButton"
+     },
+     "HXI_t101026": {
+      "id": "HXI_t101026",
+      "type": "svg-ext-html_input",
+      "name": "sp_start",
+      "property": {
+       "variableId": "sp_start",
+       "variable": "sp_start",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "",
+         "fractionDigits": 1
+        }
+       ],
+       "options": {
+        "updated": true
+       }
+      },
+      "label": "HtmlInput"
+     },
+     "HXI_t101027": {
+      "id": "HXI_t101027",
+      "type": "svg-ext-html_input",
+      "name": "sp_stop",
+      "property": {
+       "variableId": "sp_stop",
+       "variable": "sp_stop",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "",
+         "fractionDigits": 1
+        }
+       ],
+       "options": {
+        "updated": true
+       }
+      },
+      "label": "HtmlInput"
+     },
+     "GSE_t101028": {
+      "id": "GSE_t101028",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "alarm_word",
+      "property": {
+       "variableId": "alarm_word",
+       "variable": "alarm_word",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#d62828"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#aeb4ba"
+        }
+       ],
+       "bitmask": 1
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101030": {
+      "id": "GSE_t101030",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "alarm_word",
+      "property": {
+       "variableId": "alarm_word",
+       "variable": "alarm_word",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#d62828"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#aeb4ba"
+        }
+       ],
+       "bitmask": 2
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101032": {
+      "id": "GSE_t101032",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "alarm_word",
+      "property": {
+       "variableId": "alarm_word",
+       "variable": "alarm_word",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#f2b705"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#aeb4ba"
+        }
+       ],
+       "bitmask": 4
+      },
+      "label": "HtmlSemaphore"
+     },
+     "GSE_t101034": {
+      "id": "GSE_t101034",
+      "type": "svg-ext-gauge_semaphore",
+      "name": "alarm_word",
+      "property": {
+       "variableId": "alarm_word",
+       "variable": "alarm_word",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": "range",
+         "min": 1,
+         "max": 65535,
+         "color": "#d62828"
+        },
+        {
+         "type": "range",
+         "min": -32768,
+         "max": 0,
+         "color": "#aeb4ba"
+        }
+       ],
+       "bitmask": 8
+      },
+      "label": "HtmlSemaphore"
+     },
+     "HXB_t101036": {
+      "id": "HXB_t101036",
+      "type": "svg-ext-html_button",
+      "name": "RESET",
+      "property": {
+       "variableId": "hmi_reset",
+       "variable": "hmi_reset",
+       "variableSrc": "plc",
+       "events": [
+        {
+         "type": "click",
+         "action": "onSetValue",
+         "actparam": "1"
+        }
+       ],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": []
+      },
+      "label": "HtmlButton"
+     },
+     "VAL_t101037": {
+      "id": "VAL_t101037",
+      "type": "svg-ext-value",
+      "name": "pump_starts",
+      "property": {
+       "variableId": "pump_starts",
+       "variable": "pump_starts",
+       "variableSrc": "plc",
+       "events": [],
+       "alarmId": "",
+       "alarmSrc": "",
+       "alarm": "",
+       "alarmColor": "",
+       "actions": [],
+       "ranges": [
+        {
+         "type": 1,
+         "text": "",
+         "fractionDigits": 0
+        }
+       ]
+      },
+      "label": "Value"
+     },
+     "HXC_t101039": {
+      "id": "HXC_t101039",
+      "type": "svg-ext-html_chart",
+      "name": "T-101 trend",
+      "property": {
+       "id": "c_t101",
+       "type": "realtime1",
+       "options": {
+        "title": "",
+        "titleHeight": 0,
+        "fontFamily": "sans-serif",
+        "legendFontSize": 13,
+        "axisLabelFontSize": 12,
+        "colorBackground": "rgba(255,255,255,0)",
+        "legendBackground": "rgba(255,255,255,0)",
+        "axisLineColor": "rgba(91,97,104,1)",
+        "axisLabelColor": "rgba(31,35,40,1)",
+        "legendMode": "follow",
+        "labelsDivWidth": 0,
+        "decimalsPrecision": 1,
+        "realtime": 30,
+        "loadOldValues": true,
+        "mouseWheelScroll": false,
+        "mouseWheelZoom": false,
+        "staticChart": false,
+        "dateFormat": "YYYY_MM_DD",
+        "timeFormat": "hh_mm_ss",
+        "width": 1220,
+        "height": 240,
+        "series": []
+       }
+      },
+      "label": "HtmlChart"
+     }
+    },
+    "variables": {},
+    "svgcontent": "<svg width=\"1280\" height=\"776\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns:html=\"http://www.w3.org/1999/xhtml\"><g><title>Layer 1</title><rect x=\"0\" y=\"0\" width=\"1280\" height=\"776\" rx=\"0\" fill=\"#c9ccd0\" stroke=\"none\" stroke-width=\"1\"/><rect x=\"0\" y=\"0\" width=\"1280\" height=\"52\" rx=\"0\" fill=\"#3b4046\" stroke=\"none\" stroke-width=\"1\"/><text x=\"24\" y=\"33\" font-size=\"22\" font-family=\"sans-serif\" fill=\"#ffffff\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">T-101</text><text x=\"100\" y=\"33\" font-size=\"18\" font-family=\"sans-serif\" fill=\"#d0d4d8\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Process water buffer tank</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101001\" fill=\"#5c636a\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101002\" cx=\"820\" cy=\"26\" rx=\"8\" ry=\"8\" fill=\"#5c636a\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"834\" y=\"31\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#ffffff\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">IDLE</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101003\" fill=\"#5c636a\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101004\" cx=\"932\" cy=\"26\" rx=\"8\" ry=\"8\" fill=\"#5c636a\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"946\" y=\"31\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#ffffff\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">FILLING</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101005\" fill=\"#5c636a\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101006\" cx=\"1044\" cy=\"26\" rx=\"8\" ry=\"8\" fill=\"#5c636a\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"1058\" y=\"31\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#ffffff\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">MANUAL</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101007\" fill=\"#5c636a\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101008\" cx=\"1156\" cy=\"26\" rx=\"8\" ry=\"8\" fill=\"#5c636a\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"1170\" y=\"31\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#ffffff\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">FAULT</text><rect x=\"20\" y=\"68\" width=\"840\" height=\"452\" rx=\"4\" fill=\"#dfe2e5\" stroke=\"#8a9097\" stroke-width=\"1\"/><text x=\"36\" y=\"92\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">PROCESS</text><polyline points=\"40,420 210,420\" fill=\"none\" stroke=\"#6b7178\" stroke-width=\"7\" stroke-linejoin=\"round\"/><text x=\"44\" y=\"408\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">From well</text><polyline points=\"270,420 350,420 350,150 540,150 540,172\" fill=\"none\" stroke=\"#6b7178\" stroke-width=\"7\" stroke-linejoin=\"round\"/><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101009\" fill=\"#eef0f2\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101010\" cx=\"240\" cy=\"420\" rx=\"30\" ry=\"30\" fill=\"#eef0f2\" stroke=\"#1f2328\" stroke-width=\"2\"/></g><path d=\"M226.5,401.4 L262.5,420 L226.5,438.6 Z\" fill=\"#1f2328\" stroke=\"none\" pointer-events=\"none\"/><text x=\"240\" y=\"474\" font-size=\"15\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">P-101</text><g type=\"svg-ext-value\" id=\"VAL_t101011\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\"15\" fill=\"none\" stroke-width=\"0\"><text id=\"VAL_t101012\" x=\"240\" y=\"496\" font-size=\"15\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">##.#</text></g><circle cx=\"350\" cy=\"285\" r=\"24\" fill=\"#eef0f2\" stroke=\"#1f2328\" stroke-width=\"1.5\"/><text x=\"350\" y=\"283\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">FT</text><text x=\"350\" y=\"298\" font-size=\"11\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"middle\" stroke-width=\"0\">101</text><line x1=\"308\" y1=\"285\" x2=\"326\" y2=\"285\" stroke=\"#1f2328\" stroke-width=\"1\"/><g type=\"svg-ext-value\" id=\"VAL_t101013\" text-anchor=\"end\" font-family=\"sans-serif\" font-size=\"16\" fill=\"none\" stroke-width=\"0\"><text id=\"VAL_t101014\" x=\"302\" y=\"291\" font-size=\"16\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"end\" stroke-width=\"0\">##.#</text></g><rect x=\"450\" y=\"172\" width=\"180\" height=\"300\" rx=\"10\" fill=\"#ffffff\" stroke=\"#1f2328\" stroke-width=\"2.5\"/><g type=\"svg-ext-gauge_progress\" id=\"GXP_t101015\" font-family=\"sans-serif\" font-size=\"14\"><rect id=\"A-GXP_t101015\" x=\"456\" y=\"178\" width=\"168\" height=\"288\" fill=\"#e9ecef\"/><rect id=\"B-GXP_t101015\" x=\"456\" y=\"322.0\" width=\"168\" height=\"144.0\" fill=\"#4f86c6\"/><foreignObject id=\"H-GXP_t101015\" x=\"456\" y=\"178\" width=\"168\" height=\"288\"/></g><text x=\"540\" y=\"494\" font-size=\"15\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">T-101</text><text x=\"540\" y=\"512\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"normal\" text-anchor=\"middle\" stroke-width=\"0\">2 m\u00b3</text><circle cx=\"680\" cy=\"200\" r=\"24\" fill=\"#eef0f2\" stroke=\"#1f2328\" stroke-width=\"1.5\"/><text x=\"680\" y=\"198\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">LSHH</text><text x=\"680\" y=\"213\" font-size=\"11\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"middle\" stroke-width=\"0\">101</text><line x1=\"630\" y1=\"200\" x2=\"656\" y2=\"200\" stroke=\"#1f2328\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101016\" fill=\"#aeb4ba\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101017\" cx=\"716\" cy=\"182\" rx=\"7\" ry=\"7\" fill=\"#aeb4ba\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><circle cx=\"680\" cy=\"300\" r=\"24\" fill=\"#eef0f2\" stroke=\"#1f2328\" stroke-width=\"1.5\"/><text x=\"680\" y=\"298\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">LT</text><text x=\"680\" y=\"313\" font-size=\"11\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"middle\" stroke-width=\"0\">101</text><line x1=\"630\" y1=\"300\" x2=\"656\" y2=\"300\" stroke=\"#1f2328\" stroke-width=\"1\" stroke-dasharray=\"4 3\"/><g type=\"svg-ext-value\" id=\"VAL_t101018\" text-anchor=\"start\" font-family=\"sans-serif\" font-size=\"28\" fill=\"none\" stroke-width=\"0\"><text id=\"VAL_t101019\" x=\"712\" y=\"310\" font-size=\"28\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">##.#</text></g><polyline points=\"630,450 840,450\" fill=\"none\" stroke=\"#6b7178\" stroke-width=\"7\" stroke-linejoin=\"round\"/><circle cx=\"740\" cy=\"400\" r=\"24\" fill=\"#eef0f2\" stroke=\"#1f2328\" stroke-width=\"1.5\"/><text x=\"740\" y=\"398\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"middle\" stroke-width=\"0\">FT</text><text x=\"740\" y=\"413\" font-size=\"11\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"middle\" stroke-width=\"0\">102</text><line x1=\"740\" y1=\"424\" x2=\"740\" y2=\"446\" stroke=\"#1f2328\" stroke-width=\"1\"/><g type=\"svg-ext-value\" id=\"VAL_t101020\" text-anchor=\"start\" font-family=\"sans-serif\" font-size=\"16\" fill=\"none\" stroke-width=\"0\"><text id=\"VAL_t101021\" x=\"770\" y=\"406\" font-size=\"16\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">##.#</text></g><path d=\"M834,440 L852,450 L834,460 Z\" fill=\"#6b7178\"/><text x=\"780\" y=\"480\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">To process</text><rect x=\"876\" y=\"68\" width=\"384\" height=\"452\" rx=\"4\" fill=\"#dfe2e5\" stroke=\"#8a9097\" stroke-width=\"1\"/><text x=\"892\" y=\"92\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">P-101 CONTROL</text><text x=\"892\" y=\"126\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">Mode</text><g type=\"svg-ext-html_button\" id=\"HXB_t101022\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" text-anchor=\"right\" stroke=\"#000000\"><rect x=\"892\" y=\"136\" width=\"110\" height=\"36\" fill=\"#495057\" stroke-width=\"0\"/><foreignObject id=\"H-HXB_t101022\" x=\"892\" y=\"136\" width=\"110\" height=\"36\"><button id=\"B-HXB_t101022\" style=\"width: 100%; height: 100%; background-color: #495057; color: #ffffff; font-weight: bold; letter-spacing: 0.04em; border: none;\">AUTO</button></foreignObject></g><g type=\"svg-ext-html_button\" id=\"HXB_t101023\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" text-anchor=\"right\" stroke=\"#000000\"><rect x=\"1012\" y=\"136\" width=\"110\" height=\"36\" fill=\"#495057\" stroke-width=\"0\"/><foreignObject id=\"H-HXB_t101023\" x=\"1012\" y=\"136\" width=\"110\" height=\"36\"><button id=\"B-HXB_t101023\" style=\"width: 100%; height: 100%; background-color: #495057; color: #ffffff; font-weight: bold; letter-spacing: 0.04em; border: none;\">MANUAL</button></foreignObject></g><text x=\"892\" y=\"202\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">Manual command</text><g type=\"svg-ext-html_button\" id=\"HXB_t101024\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" text-anchor=\"right\" stroke=\"#000000\"><rect x=\"892\" y=\"212\" width=\"110\" height=\"36\" fill=\"#2f9e44\" stroke-width=\"0\"/><foreignObject id=\"H-HXB_t101024\" x=\"892\" y=\"212\" width=\"110\" height=\"36\"><button id=\"B-HXB_t101024\" style=\"width: 100%; height: 100%; background-color: #2f9e44; color: #ffffff; font-weight: bold; letter-spacing: 0.04em; border: none;\">START</button></foreignObject></g><g type=\"svg-ext-html_button\" id=\"HXB_t101025\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" text-anchor=\"right\" stroke=\"#000000\"><rect x=\"1012\" y=\"212\" width=\"110\" height=\"36\" fill=\"#868e96\" stroke-width=\"0\"/><foreignObject id=\"H-HXB_t101025\" x=\"1012\" y=\"212\" width=\"110\" height=\"36\"><button id=\"B-HXB_t101025\" style=\"width: 100%; height: 100%; background-color: #868e96; color: #ffffff; font-weight: bold; letter-spacing: 0.04em; border: none;\">STOP</button></foreignObject></g><text x=\"892\" y=\"280\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">Setpoints</text><text x=\"892\" y=\"310\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Start filling at</text><g type=\"svg-ext-html_input\" id=\"HXI_t101026\" fill=\"#ffffff\" stroke=\"#000000\" font-size=\"16\" font-family=\"sans-serif\" text-anchor=\"right\"><rect x=\"1052\" y=\"292\" width=\"80\" height=\"28\" fill=\"#ffffff\" stroke=\"#8a9097\"/><foreignObject id=\"H-HXI_t101026\" x=\"1052\" y=\"292\" width=\"80\" height=\"28\"><input id=\"I-HXI_t101026\" type=\"text\" style=\"width: calc(100% - 8px); height: calc(100% - 6px); text-align: right; border: unset; font-size: 16px; font-weight: bold;\"/></foreignObject></g><text x=\"1140\" y=\"311\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">%</text><text x=\"892\" y=\"346\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Stop filling at</text><g type=\"svg-ext-html_input\" id=\"HXI_t101027\" fill=\"#ffffff\" stroke=\"#000000\" font-size=\"16\" font-family=\"sans-serif\" text-anchor=\"right\"><rect x=\"1052\" y=\"328\" width=\"80\" height=\"28\" fill=\"#ffffff\" stroke=\"#8a9097\"/><foreignObject id=\"H-HXI_t101027\" x=\"1052\" y=\"328\" width=\"80\" height=\"28\"><input id=\"I-HXI_t101027\" type=\"text\" style=\"width: calc(100% - 8px); height: calc(100% - 6px); text-align: right; border: unset; font-size: 16px; font-weight: bold;\"/></foreignObject></g><text x=\"1140\" y=\"347\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">%</text><text x=\"892\" y=\"388\" font-size=\"14\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">Alarms</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101028\" fill=\"#aeb4ba\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101029\" cx=\"902\" cy=\"410\" rx=\"7\" ry=\"7\" fill=\"#aeb4ba\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"918\" y=\"415\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">P-101 overload trip</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101030\" fill=\"#aeb4ba\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101031\" cx=\"902\" cy=\"434\" rx=\"7\" ry=\"7\" fill=\"#aeb4ba\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"918\" y=\"439\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">T-101 level high-high</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101032\" fill=\"#aeb4ba\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101033\" cx=\"902\" cy=\"458\" rx=\"7\" ry=\"7\" fill=\"#aeb4ba\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"918\" y=\"463\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">T-101 level low</text><g type=\"svg-ext-gauge_semaphore\" id=\"GSE_t101034\" fill=\"#aeb4ba\" stroke=\"#1f2328\" font-size=\"14\"><ellipse id=\"GSE_t101035\" cx=\"902\" cy=\"482\" rx=\"7\" ry=\"7\" fill=\"#aeb4ba\" stroke=\"#1f2328\" stroke-width=\"1\"/></g><text x=\"918\" y=\"487\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">P-101 failed to start</text><g type=\"svg-ext-html_button\" id=\"HXB_t101036\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" text-anchor=\"right\" stroke=\"#000000\"><rect x=\"1132\" y=\"402\" width=\"112\" height=\"36\" fill=\"#d62828\" stroke-width=\"0\"/><foreignObject id=\"H-HXB_t101036\" x=\"1132\" y=\"402\" width=\"112\" height=\"36\"><button id=\"B-HXB_t101036\" style=\"width: 100%; height: 100%; background-color: #d62828; color: #ffffff; font-weight: bold; letter-spacing: 0.04em; border: none;\">RESET</button></foreignObject></g><text x=\"1132\" y=\"456\" font-size=\"13\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Starts</text><g type=\"svg-ext-value\" id=\"VAL_t101037\" text-anchor=\"end\" font-family=\"sans-serif\" font-size=\"15\" fill=\"none\" stroke-width=\"0\"><text id=\"VAL_t101038\" x=\"1244\" y=\"456\" font-size=\"15\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"bold\" text-anchor=\"end\" stroke-width=\"0\">##.#</text></g><rect x=\"20\" y=\"536\" width=\"1240\" height=\"224\" rx=\"4\" fill=\"#dfe2e5\" stroke=\"#8a9097\" stroke-width=\"1\"/><text x=\"36\" y=\"558\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#5b6168\" font-weight=\"bold\" text-anchor=\"start\" stroke-width=\"0\">TREND, LAST 30 MINUTES  (history from QuestDB)</text><rect x=\"760\" y=\"548\" width=\"14\" height=\"4\" fill=\"#4f86c6\"/><text x=\"780\" y=\"556\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Level %</text><rect x=\"880\" y=\"548\" width=\"14\" height=\"4\" fill=\"#2f9e44\"/><text x=\"900\" y=\"556\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Inflow m\u00b3/h</text><rect x=\"1000\" y=\"548\" width=\"14\" height=\"4\" fill=\"#7048e8\"/><text x=\"1020\" y=\"556\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">Outflow m\u00b3/h</text><rect x=\"1120\" y=\"548\" width=\"14\" height=\"4\" fill=\"#e8590c\"/><text x=\"1140\" y=\"556\" font-size=\"12\" font-family=\"sans-serif\" fill=\"#1f2328\" font-weight=\"normal\" text-anchor=\"start\" stroke-width=\"0\">P-101 A</text><g type=\"svg-ext-html_chart\" id=\"HXC_t101039\" fill=\"#FFFFFF\" font-size=\"14\" font-family=\"sans-serif\" stroke=\"#000000\"><rect x=\"30\" y=\"566\" width=\"1220\" height=\"186\" fill=\"#ffffff\" stroke-width=\"0\"/><foreignObject id=\"H-HXC_t101039\" x=\"30\" y=\"566\" width=\"1220\" height=\"240\"><div id=\"D-HXC_t101039\" style=\"width: 100%; height: 100%;\"></div></foreignObject></g></g></svg>"
+   }
+  ],
+  "layout": {
+   "start": "v_t101",
+   "navigation": {
+    "mode": "void"
+   },
+   "header": {}
+  }
+ }
+}

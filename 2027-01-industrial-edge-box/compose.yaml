@@ -1,0 +1,128 @@
+name: edgebox
+
+services:
+  plant:
+    build: ./plant
+    restart: unless-stopped
+    environment:
+      WEAR_PER_HOUR: "0.25"
+      TRIP_MEAN_S: "1200"
+
+  openplc:
+    image: ghcr.io/autonomy-logic/openplc-runtime:v4.4.1
+    restart: unless-stopped
+    cap_add: [SYS_NICE, SYS_RESOURCE]
+    volumes:
+      - openplc-data:/var/run/runtime
+    ports:
+      - "127.0.0.1:8443:8443"   # OpenPLC Editor, if you want to watch the program live
+    depends_on: [plant]
+
+  plc-loader:
+    build: ./plc-loader
+    volumes:
+      - ./plc:/plc:ro
+    depends_on: [openplc]
+    restart: "no"
+
+  questdb:
+    image: questdb/questdb:10.3.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"   # web console, REST and ingestion
+      - "127.0.0.1:8812:8812"   # PostgreSQL wire protocol
+    volumes:
+      - questdb-data:/var/lib/questdb
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://127.0.0.1:9000/exec?query=SELECT%201"]
+      interval: 2s
+      retries: 30
+
+  # Creates the tables before anything writes: history with DOUBLE values and
+  # a retention period, plus one table per alternative ingestion route.
+  questdb-init:
+    build: ./adapter
+    command: ["python", "-u", "tables.py"]
+    environment:
+      HISTORY_TTL: "30 DAYS"
+    depends_on:
+      questdb:
+        condition: service_healthy
+    restart: "no"
+
+  fuxa:
+    build: ./fuxa
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1881:1881"   # SCADA/HMI and its editor
+    depends_on:
+      openplc:
+        condition: service_started
+      # FUXA connects its history store once, when the project loads, and does
+      # not retry: if QuestDB is not up yet, no history is written at all.
+      questdb:
+        condition: service_healthy
+      questdb-init:
+        condition: service_completed_successfully
+
+  fuxa-loader:
+    image: curlimages/curl:8.11.1
+    volumes:
+      - ./fuxa:/fuxa:ro
+    entrypoint: ["sh", "/fuxa/load_project.sh"]
+    depends_on: [fuxa]
+    restart: "no"
+
+  grafana:
+    image: grafana/grafana:13.2.2
+    restart: unless-stopped
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: "questdb-questdb-datasource@0.1.8"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"     # view without logging in; admin/admin to edit
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/t101.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      questdb-init:
+        condition: service_completed_successfully
+
+  # Two other ways in, for comparison: `docker compose --profile alt-routes up -d`
+
+  adapter:
+    profiles: [alt-routes]
+    build: ./adapter
+    restart: unless-stopped
+    environment:
+      # sf_dir: keep unsent rows on disk until QuestDB acknowledges them.
+      QDB_CLIENT_CONF: "ws::addr=questdb:9000;lazy_connect=on;sf_dir=/var/lib/adapter;"
+    volumes:
+      - adapter-data:/var/lib/adapter
+    depends_on:
+      questdb-init:
+        condition: service_completed_successfully
+      openplc:
+        condition: service_started
+
+  nodered:
+    profiles: [alt-routes]
+    build: ./nodered
+    restart: unless-stopped
+    environment:
+      # on: keep unsent rows and resend them; off: drop rows QuestDB did not take.
+      BUFFER: "on"
+    ports:
+      - "127.0.0.1:1880:1880"   # Node-RED editor
+    depends_on:
+      questdb-init:
+        condition: service_completed_successfully
+      openplc:
+        condition: service_started
+
+volumes:
+  openplc-data:
+  questdb-data:
+  adapter-data:

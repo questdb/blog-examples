@@ -1,0 +1,9 @@
+{
+  "name": "plc-loader",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "adm-zip": "0.5.16",
+    "strucpp": "https://github.com/Autonomy-Logic/STruCpp/releases/download/v1.0.0/strucpp-1.0.0.tgz"
+  }
+}
