@@ -82,13 +82,29 @@ up, `docker compose restart ursim` usually fixes it.
 Then:
 
 - Web Console: http://localhost:9000. Paste the queries from `queries.sql`.
-- Dashboard: in the Web Console, open the menu at the right end of the tab
-  bar, choose **Import tabs** and pick `dashboard.json`. It opens as a
-  notebook that refreshes every 5 seconds and shows the last 30 minutes.
+- Dashboard: import `dashboard.json`, see [Dashboard](#dashboard).
 - PolyScope, the UR arm's own interface: http://localhost:6080/vnc.html
 - Iggy's HTTP API: http://localhost:3000
 
 Stop everything with `docker compose down`, and add `-v` to delete the data.
+
+## Dashboard
+
+`dashboard.json` is a dashboard for the whole cell, built in the QuestDB
+Web Console: the state of each arm over time, the machine tender's motor
+temperatures and how fast each motor is warming, the palletizer's boxes and
+guard stops per minute, and the UR5e's shoulder and elbow current peaks.
+
+To open it:
+
+1. Go to the Web Console at http://localhost:9000.
+2. Open the menu at the right end of the editor's tab bar.
+3. Choose **Import tabs** and pick `dashboard.json` from this folder.
+
+It opens as a new tab, refreshes every 5 seconds and shows the last 30
+minutes. Give the cell a few minutes to run first, so the charts have data.
+
+![The robot cell dashboard in the QuestDB Web Console: arm states, machine tender motor temperatures and warming rates, palletizer boxes and guard stops, UR5e shoulder and elbow current peaks](images/robot-cell-dashboard.webp)
 
 ## Tables
 
