@@ -1,0 +1,604 @@
+{
+  "formatName": "dexie",
+  "formatVersion": 1,
+  "data": {
+    "databaseName": "web-console",
+    "databaseVersion": 9,
+    "tables": [
+      {
+        "name": "buffers",
+        "schema": "++id,label,position,archived,archivedAt",
+        "rowCount": 1
+      }
+    ],
+    "data": [
+      {
+        "tableName": "buffers",
+        "inbound": true,
+        "rows": [
+          {
+            "label": "Robot cell",
+            "value": "",
+            "notebookViewState": {
+              "formatVersion": 2,
+              "cells": [
+                {
+                  "id": "4d05df76-ba1e-4170-ab38-d4a747734cbe",
+                  "position": 0,
+                  "value": "## Robot cell: three arms, three protocols, one QuestDB\nThe ABB palletizer over MQTT and Apache Iggy, the ABB machine tender over OPC UA, and the UR5e over RTDE. Last 30 minutes.",
+                  "type": "markdown",
+                  "topHeight": 72,
+                  "topResized": true
+                },
+                {
+                  "id": "6bcdbfec-a755-413d-9cf9-63c3acce26f0",
+                  "position": 1,
+                  "value": "SELECT ts, 'Palletizer, boxes per minute' AS label, max(cycle_count) - min(cycle_count) AS value\nFROM palletizer\nWHERE ts IN '$now-30m..$now' AND ts < timestamp_floor('m', now())\nSAMPLE BY 1m",
+                  "topHeight": 104,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "stat",
+                      "statSeries": {
+                        "calculation": "mean",
+                        "showChange": false,
+                        "showSparkline": true
+                      },
+                      "columns": {
+                        "value": "value",
+                        "label": "label",
+                        "time": "ts"
+                      },
+                      "animateDigits": true
+                    }
+                  },
+                  "bottomHeight": 150,
+                  "bottomResized": true,
+                  "formats": {
+                    "value": {
+                      "kind": "number",
+                      "decimals": 1,
+                      "suffix": " /min",
+                      "thresholds": [
+                        {
+                          "value": 8,
+                          "tone": "amber"
+                        },
+                        {
+                          "value": 9.5,
+                          "tone": "green"
+                        }
+                      ],
+                      "baseTone": "red"
+                    }
+                  }
+                },
+                {
+                  "id": "cc7910ee-4d23-4070-a052-16620b0b41c5",
+                  "position": 2,
+                  "value": "SELECT ts, 'Tending arm, Motor 3' AS label, round(avg(value), 1) AS value\nFROM robot_nodes\nWHERE robot_id = 'abb-tend-01' AND component = 'Motor3' AND variable = 'MotorTemperature'\n  AND ts IN '$now-30m..$now'\nSAMPLE BY 30s",
+                  "paneView": "result",
+                  "topHeight": 140,
+                  "bottomHeight": 150,
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "stat",
+                      "statSeries": {
+                        "calculation": "latest",
+                        "showChange": true,
+                        "showSparkline": true
+                      },
+                      "columns": {
+                        "value": "value",
+                        "label": "label",
+                        "time": "ts"
+                      },
+                      "animateDigits": true
+                    }
+                  },
+                  "formats": {
+                    "value": {
+                      "kind": "number",
+                      "decimals": 1,
+                      "suffix": " °C",
+                      "thresholds": [
+                        {
+                          "value": 55,
+                          "tone": "amber"
+                        },
+                        {
+                          "value": 65,
+                          "tone": "red"
+                        }
+                      ],
+                      "baseTone": "green"
+                    }
+                  },
+                  "bottomResized": true
+                },
+                {
+                  "id": "70357871-ecf7-4700-9c7a-b7f434fed32b",
+                  "position": 3,
+                  "value": "SELECT ts, 'UR5e, shoulder current peak' AS label, round(max(abs(joint_current[2])), 2) AS value\nFROM arm_state\nWHERE ts IN '$now-30m..$now'\nSAMPLE BY 10s",
+                  "paneView": "result",
+                  "topHeight": 116,
+                  "bottomHeight": 150,
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "stat",
+                      "statSeries": {
+                        "calculation": "max",
+                        "showChange": false,
+                        "showSparkline": true
+                      },
+                      "columns": {
+                        "value": "value",
+                        "label": "label",
+                        "time": "ts"
+                      },
+                      "animateDigits": true
+                    }
+                  },
+                  "formats": {
+                    "value": {
+                      "kind": "number",
+                      "decimals": 2,
+                      "suffix": " A",
+                      "baseTone": "pink"
+                    }
+                  },
+                  "bottomResized": true
+                },
+                {
+                  "id": "4d1f0bd0-8e1d-45b2-b4b9-5ccb86502ab7",
+                  "position": 4,
+                  "value": "SELECT ts, 'Rows written per second' AS label, sum(c) / 10.0 AS value FROM (\n  SELECT ts, count() AS c FROM palletizer WHERE ts IN '$now-30m..$now' SAMPLE BY 10s\n  UNION ALL SELECT ts, count() FROM robot_nodes WHERE ts IN '$now-30m..$now' SAMPLE BY 10s\n  UNION ALL SELECT ts, count() FROM arm_state WHERE ts IN '$now-30m..$now' SAMPLE BY 10s\n) WHERE ts < timestamp_floor('10s', now())\nGROUP BY ts ORDER BY ts",
+                  "paneView": "result",
+                  "topHeight": 164,
+                  "bottomHeight": 150,
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "stat",
+                      "statSeries": {
+                        "calculation": "latest",
+                        "showChange": false,
+                        "showSparkline": true
+                      },
+                      "columns": {
+                        "value": "value",
+                        "label": "label",
+                        "time": "ts"
+                      },
+                      "animateDigits": true
+                    }
+                  },
+                  "formats": {
+                    "value": {
+                      "kind": "number",
+                      "decimals": 0,
+                      "suffix": " rows/s",
+                      "baseTone": "blue"
+                    }
+                  },
+                  "bottomResized": true
+                },
+                {
+                  "id": "b6010e0d-cec7-4443-b254-f283210b6a73",
+                  "position": 5,
+                  "value": "WITH pal_s AS (\n  SELECT ts, CASE WHEN last(controller_state) = 'guard_stop' THEN 1 ELSE 0 END AS code\n  FROM palletizer WHERE ts IN '$now-30m..$now' SAMPLE BY 1s\n), pal AS (\n  SELECT ts, coalesce(lead(ts) OVER (ORDER BY ts), now()::timestamp_ns) AS end_ts, 'ABB palletizer' AS lane,\n         CASE WHEN code = 1 THEN 'guard_stop' ELSE 'running' END AS state\n  FROM (SELECT ts, code, lag(code) OVER (ORDER BY ts) AS prev FROM pal_s)\n  WHERE prev IS NULL OR prev != code\n), tend_events AS (\n  SELECT ts, value FROM robot_nodes\n  WHERE robot_id = 'abb-tend-01' AND variable = 'ProtectiveStop' AND ts IN '$now-30m..$now'\n), tend_before AS (\n  SELECT dateadd('m', -30, now())::timestamp_ns AS ts, value FROM robot_nodes\n  WHERE robot_id = 'abb-tend-01' AND variable = 'ProtectiveStop' AND ts < dateadd('m', -30, now())\n  LATEST ON ts PARTITION BY robot_id\n), tend AS (\n  SELECT ts, coalesce(lead(ts) OVER (ORDER BY ts), now()::timestamp_ns) AS end_ts,\n         'ABB machine tender' AS lane,\n         CASE WHEN value = 1 THEN 'protective_stop' ELSE 'running' END AS state\n  FROM (tend_before UNION ALL tend_events)\n), ur_s AS (\n  SELECT ts, CASE WHEN last(program_running) THEN 0 WHEN last(robot_mode) = 'idle' THEN 2 ELSE 3 END AS code\n  FROM arm_state WHERE ts IN '$now-30m..$now' SAMPLE BY 1s\n), ur AS (\n  SELECT ts, coalesce(lead(ts) OVER (ORDER BY ts), now()::timestamp_ns) AS end_ts, 'UR5e' AS lane,\n         CASE code WHEN 0 THEN 'running' WHEN 2 THEN 'idle' ELSE 'power_off' END AS state\n  FROM (SELECT ts, code, lag(code) OVER (ORDER BY ts) AS prev FROM ur_s)\n  WHERE prev IS NULL OR prev != code\n)\nSELECT * FROM (pal UNION ALL tend UNION ALL ur) ORDER BY ts",
+                  "name": "Arm states",
+                  "topHeight": 728,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "stateTimeline",
+                      "columns": {
+                        "time": "ts",
+                        "end": "end_ts",
+                        "lane": "lane",
+                        "state": "state"
+                      },
+                      "stateMappings": [
+                        {
+                          "value": "running",
+                          "color": "green",
+                          "label": "Running"
+                        },
+                        {
+                          "value": "guard_stop",
+                          "color": "amber",
+                          "label": "Guard stop"
+                        },
+                        {
+                          "value": "protective_stop",
+                          "color": "red",
+                          "label": "Protective stop"
+                        },
+                        {
+                          "value": "idle",
+                          "color": "blue",
+                          "label": "Idle"
+                        },
+                        {
+                          "value": "power_off",
+                          "color": "purple",
+                          "label": "Powered off"
+                        }
+                      ]
+                    }
+                  },
+                  "bottomHeight": 200,
+                  "bottomResized": true
+                },
+                {
+                  "id": "4b2b9cb1-bc8e-4553-8604-41e4e32db965",
+                  "position": 6,
+                  "value": "SELECT ts, component, round(avg(value), 1) AS temp_c\nFROM robot_nodes\nWHERE robot_id = 'abb-tend-01' AND variable = 'MotorTemperature' AND ts IN '$now-30m..$now'\nSAMPLE BY 10s",
+                  "name": "Machine tender motor temperatures, °C (OPC UA)",
+                  "topHeight": 104,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": "ts",
+                    "queries": [
+                      {
+                        "type": "line",
+                        "yColumns": [
+                          "temp_c"
+                        ],
+                        "partitionByColumn": "component",
+                        "categoryColors": [
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor1",
+                            "color": "blue"
+                          },
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor2",
+                            "color": "teal"
+                          },
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor3",
+                            "color": "red"
+                          },
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor4",
+                            "color": "purple"
+                          },
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor5",
+                            "color": "lime"
+                          },
+                          {
+                            "column": "component",
+                            "metric": "temp_c",
+                            "value": "Motor6",
+                            "color": "pink"
+                          }
+                        ]
+                      }
+                    ],
+                    "leftAxis": {
+                      "name": "°C"
+                    }
+                  },
+                  "bottomHeight": 320,
+                  "bottomResized": true
+                },
+                {
+                  "id": "c3fcbba9-bd28-438b-bc1c-2924683949ff",
+                  "position": 7,
+                  "value": "SELECT last(value) AS value, 'Motor 3, °C' AS label\nFROM robot_nodes\nWHERE robot_id = 'abb-tend-01' AND component = 'Motor3' AND variable = 'MotorTemperature' AND ts IN '$now-5m..$now'",
+                  "name": "Motor 3 now",
+                  "topHeight": 80,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": null,
+                    "queries": [],
+                    "visual": {
+                      "type": "gauge",
+                      "baseColor": "green",
+                      "columns": {
+                        "value": "value",
+                        "label": "label"
+                      },
+                      "min": 30,
+                      "max": 80
+                    }
+                  },
+                  "formats": {
+                    "value": {
+                      "kind": "number",
+                      "decimals": 1,
+                      "suffix": " °C",
+                      "thresholds": [
+                        {
+                          "value": 55,
+                          "tone": "amber"
+                        },
+                        {
+                          "value": 65,
+                          "tone": "red"
+                        }
+                      ],
+                      "baseTone": "green"
+                    }
+                  },
+                  "bottomHeight": 320,
+                  "bottomResized": true
+                },
+                {
+                  "id": "56fb2bc1-a8c0-422a-a9c7-cc1c05683eb8",
+                  "position": 8,
+                  "value": "WITH m AS (\n  SELECT ts, component, avg(value) AS temp_c\n  FROM robot_nodes\n  WHERE robot_id = 'abb-tend-01' AND variable = 'MotorTemperature' AND ts IN '$now-30m..$now'\n  SAMPLE BY 1m\n), d AS (\n  SELECT ts, component, round(temp_c - lag(temp_c) OVER (PARTITION BY component ORDER BY ts), 2) AS c_per_min\n  FROM m\n)\nSELECT * FROM d WHERE c_per_min IS NOT NULL ORDER BY ts, component",
+                  "paneView": "result",
+                  "topHeight": 248,
+                  "bottomHeight": 300,
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": "ts",
+                    "queries": [
+                      {
+                        "type": "heatmap",
+                        "yColumns": [],
+                        "heatmap": {
+                          "y": "component",
+                          "value": "c_per_min"
+                        },
+                        "colorScale": "red"
+                      }
+                    ]
+                  },
+                  "name": "Machine tender: how fast each motor is warming, °C per minute (OPC UA)",
+                  "bottomResized": true,
+                  "formats": {
+                    "c_per_min": {
+                      "kind": "number",
+                      "decimals": 2,
+                      "suffix": " °C/min"
+                    }
+                  }
+                },
+                {
+                  "id": "c1f9043f-001a-4407-8b19-de1cdbe08ed0",
+                  "position": 9,
+                  "value": "SELECT ts, max(cycle_count) - min(cycle_count) AS boxes\nFROM palletizer WHERE ts IN '$now-30m..$now' SAMPLE BY 1m;\nSELECT ts, round(sum(CASE WHEN controller_state = 'guard_stop' THEN 0.1 ELSE 0 END), 1) AS guard_stop_s\nFROM palletizer WHERE ts IN '$now-30m..$now' SAMPLE BY 1m",
+                  "name": "Palletizer: boxes and guard stop per minute (MQTT)",
+                  "topHeight": 104,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": "ts",
+                    "queries": [
+                      {
+                        "type": "bar",
+                        "yColumns": [
+                          "boxes"
+                        ],
+                        "axis": "left",
+                        "name": "Boxes",
+                        "seriesColors": [
+                          {
+                            "column": "boxes",
+                            "color": "blue"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "bar",
+                        "yColumns": [
+                          "guard_stop_s"
+                        ],
+                        "axis": "right",
+                        "name": "Guard stop, s",
+                        "seriesColors": [
+                          {
+                            "column": "guard_stop_s",
+                            "color": "amber"
+                          }
+                        ]
+                      }
+                    ],
+                    "leftAxis": {
+                      "name": "Boxes",
+                      "min": 0,
+                      "max": 12
+                    },
+                    "rightAxis": {
+                      "name": "Guard stop, s",
+                      "min": 0,
+                      "max": 60
+                    }
+                  },
+                  "bottomHeight": 320,
+                  "bottomResized": true
+                },
+                {
+                  "id": "e44e191e-5d14-4348-9b75-312540d2d6d6",
+                  "position": 10,
+                  "value": "SELECT ts,\n       round(max(abs(joint_current[2])), 2) AS shoulder_peak_a,\n       round(max(abs(joint_current[3])), 2) AS elbow_peak_a\nFROM arm_state\nWHERE ts IN '$now-30m..$now'\nSAMPLE BY 10s",
+                  "name": "UR5e: shoulder and elbow current peaks, A (RTDE)",
+                  "topHeight": 152,
+                  "paneView": "result",
+                  "mode": "draw",
+                  "chartConfig": {
+                    "xColumn": "ts",
+                    "queries": [
+                      {
+                        "type": "line",
+                        "yColumns": [
+                          "shoulder_peak_a",
+                          "elbow_peak_a"
+                        ],
+                        "seriesColors": [
+                          {
+                            "column": "shoulder_peak_a",
+                            "color": "pink"
+                          },
+                          {
+                            "column": "elbow_peak_a",
+                            "color": "teal"
+                          }
+                        ]
+                      }
+                    ],
+                    "leftAxis": {
+                      "name": "A",
+                      "min": 0
+                    }
+                  },
+                  "bottomHeight": 320,
+                  "bottomResized": true
+                }
+              ],
+              "notebookMode": "preview",
+              "settings": {
+                "layoutMode": "grid",
+                "layout": [
+                  {
+                    "i": "4d05df76-ba1e-4170-ab38-d4a747734cbe",
+                    "x": 0,
+                    "y": 0,
+                    "w": 12,
+                    "h": 3
+                  },
+                  {
+                    "i": "6bcdbfec-a755-413d-9cf9-63c3acce26f0",
+                    "x": 0,
+                    "y": 1,
+                    "w": 3,
+                    "h": 8
+                  },
+                  {
+                    "i": "b6010e0d-cec7-4443-b254-f283210b6a73",
+                    "x": 0,
+                    "y": 2,
+                    "w": 12,
+                    "h": 9
+                  },
+                  {
+                    "i": "4b2b9cb1-bc8e-4553-8604-41e4e32db965",
+                    "x": 0,
+                    "y": 3,
+                    "w": 8,
+                    "h": 13
+                  },
+                  {
+                    "i": "c3fcbba9-bd28-438b-bc1c-2924683949ff",
+                    "x": 8,
+                    "y": 3,
+                    "w": 4,
+                    "h": 13
+                  },
+                  {
+                    "i": "c1f9043f-001a-4407-8b19-de1cdbe08ed0",
+                    "x": 0,
+                    "y": 4,
+                    "w": 6,
+                    "h": 13
+                  },
+                  {
+                    "i": "e44e191e-5d14-4348-9b75-312540d2d6d6",
+                    "x": 6,
+                    "y": 4,
+                    "w": 6,
+                    "h": 13
+                  },
+                  {
+                    "i": "cc7910ee-4d23-4070-a052-16620b0b41c5",
+                    "x": 3,
+                    "y": 1,
+                    "w": 3,
+                    "h": 8
+                  },
+                  {
+                    "i": "70357871-ecf7-4700-9c7a-b7f434fed32b",
+                    "x": 6,
+                    "y": 1,
+                    "w": 3,
+                    "h": 8
+                  },
+                  {
+                    "i": "4d1f0bd0-8e1d-45b2-b4b9-5ccb86502ab7",
+                    "x": 9,
+                    "y": 1,
+                    "w": 3,
+                    "h": 8
+                  },
+                  {
+                    "i": "56fb2bc1-a8c0-422a-a9c7-cc1c05683eb8",
+                    "x": 0,
+                    "y": 4,
+                    "w": 12,
+                    "h": 13
+                  }
+                ],
+                "autoRefreshDefault": "5s",
+                "variables": [],
+                "chartSync": {
+                  "crosshair": "line",
+                  "zoom": true
+                }
+              }
+            },
+            "position": 35,
+            "id": 49,
+            "$types": {
+              "notebookViewState.cells": "arrayNonindexKeys",
+              "notebookViewState.cells.1.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.1.formats.value.thresholds": "arrayNonindexKeys",
+              "notebookViewState.cells.2.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.2.formats.value.thresholds": "arrayNonindexKeys",
+              "notebookViewState.cells.3.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.4.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.5.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.5.chartConfig.visual.stateMappings": "arrayNonindexKeys",
+              "notebookViewState.cells.6.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.6.chartConfig.queries.0.yColumns": "arrayNonindexKeys",
+              "notebookViewState.cells.6.chartConfig.queries.0.categoryColors": "arrayNonindexKeys",
+              "notebookViewState.cells.7.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.7.formats.value.thresholds": "arrayNonindexKeys",
+              "notebookViewState.cells.8.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.8.chartConfig.queries.0.yColumns": "arrayNonindexKeys",
+              "notebookViewState.cells.9.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.9.chartConfig.queries.0.yColumns": "arrayNonindexKeys",
+              "notebookViewState.cells.9.chartConfig.queries.0.seriesColors": "arrayNonindexKeys",
+              "notebookViewState.cells.9.chartConfig.queries.1.yColumns": "arrayNonindexKeys",
+              "notebookViewState.cells.9.chartConfig.queries.1.seriesColors": "arrayNonindexKeys",
+              "notebookViewState.cells.10.chartConfig.queries": "arrayNonindexKeys",
+              "notebookViewState.cells.10.chartConfig.queries.0.yColumns": "arrayNonindexKeys",
+              "notebookViewState.cells.10.chartConfig.queries.0.seriesColors": "arrayNonindexKeys",
+              "notebookViewState.settings.layout": "arrayNonindexKeys",
+              "notebookViewState.settings.variables": "arrayNonindexKeys"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

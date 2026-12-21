@@ -6,7 +6,7 @@ key = "mqtt_cell"
 enabled = true
 version = 1
 name = "MQTT source, robot cell"
-path = "/plugins/libiggy_connector_mqtt_source"
+path = "/usr/local/lib/libiggy_connector_mqtt_source"
 plugin_config_format = "json"
 
 [[streams]]

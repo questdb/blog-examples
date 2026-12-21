@@ -131,8 +131,10 @@ SAMPLE BY 1m;
 -- The whole cell --------------------------------------------------------------
 
 -- All three arms, minute by minute: boxes stacked and guard-stop seconds on
--- the palletizer, the tending arm's axis 3 motor temperature, and the UR
--- arm's shoulder current peak.
+-- the palletizer, the tending arm's axis 3 motor temperature, and the
+-- seconds the UR arm's shoulder ran above 6 A, which only happens while it
+-- carries a heavy part. Every minute contains a heavy part, so a per-minute
+-- peak would always read the same.
 WITH pal AS (
   SELECT ts, max(cycle_count) - min(cycle_count) AS boxes,
          round(sum(CASE WHEN controller_state = 'guard_stop' THEN 0.1 ELSE 0 END), 1)
@@ -147,12 +149,14 @@ WITH pal AS (
     AND ts IN '$now-30m..$now'
   SAMPLE BY 1m
 ), ur AS (
-  SELECT ts, round(max(abs(joint_current[2])), 2) AS ur_shoulder_peak_a
+  SELECT ts, round(60.0 * sum(CASE WHEN abs(joint_current[2]) >= 6
+                                   THEN 1 ELSE 0 END) / count(), 1)
+             AS ur_heavy_load_s
   FROM arm_state
   WHERE ts IN '$now-30m..$now'
   SAMPLE BY 1m
 )
-SELECT pal.ts, boxes, guard_stop_s, motor3_c, ur_shoulder_peak_a
+SELECT pal.ts, boxes, guard_stop_s, motor3_c, ur_heavy_load_s
 FROM pal
 LEFT JOIN tend ON (pal.ts = tend.ts)
 LEFT JOIN ur ON (pal.ts = ur.ts)

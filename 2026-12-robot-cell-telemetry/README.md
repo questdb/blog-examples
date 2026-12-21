@@ -33,13 +33,13 @@ Universal Robots' simulator, which runs the real controller software.
 | `iggy/connectors.toml` | Iggy connectors runtime configuration |
 | `iggy/connectors/mqtt_source.toml` | Iggy MQTT source: broker, subscriptions, session |
 | `iggy/connectors/questdb_sink.toml` | Iggy QuestDB sink: table, timestamp, symbol columns, delivery guarantee |
-| `Dockerfile.iggy` | Builds the Iggy server and connectors runtime with the MQTT source and QuestDB sink |
 | `mqtt_ingest.py` | The other way to collect MQTT: one Python process with an MQTT client and a QuestDB client |
 | `tending_arm_sim.py` | Simulated robot controller with an OPC UA server in the OPC UA Robotics layout |
 | `opcua_ingest.py` | OPC UA client writing every change to QuestDB |
 | `arm_driver.py` | Powers the UR arm on and starts a pick-and-place program |
 | `rtde_ingest.py` | RTDE client writing every UR arm sample to QuestDB |
 | `queries.sql` | Example queries |
+| `dashboard.json` | Web Console dashboard: arm states, motor temperatures and warming rates, palletizer output, UR5e currents |
 
 ## The cell
 
@@ -69,8 +69,9 @@ Universal Robots' simulator, which runs the real controller software.
 docker compose up -d
 ```
 
-The first run builds the Iggy server and connectors from source, which takes
-a while (see [Iggy](#mqtt-through-apache-iggy)), and pulls URSim, about 1 GB.
+The first run builds a small Python image for the simulators and adapters,
+and pulls the rest, about 3 GB on disk, most of it URSim. Iggy runs from its
+published images (see [Iggy](#mqtt-through-apache-iggy)).
 
 URSim is an x86-64 image. On Apple silicon Docker runs it under emulation:
 it takes a few minutes to boot, and its controller runs slower than real
@@ -81,6 +82,9 @@ up, `docker compose restart ursim` usually fixes it.
 Then:
 
 - Web Console: http://localhost:9000. Paste the queries from `queries.sql`.
+- Dashboard: in the Web Console, open the menu at the right end of the tab
+  bar, choose **Import tabs** and pick `dashboard.json`. It opens as a
+  notebook that refreshes every 5 seconds and shows the last 30 minutes.
 - PolyScope, the UR arm's own interface: http://localhost:6080/vnc.html
 - Iggy's HTTP API: http://localhost:3000
 
@@ -160,14 +164,16 @@ flat with a nanosecond `ts`. Messages with nested objects and text
 timestamps, such as VDA 5050 state messages from mobile robots, need
 flattening before the sink, or a small adapter like `mqtt_ingest.py`.
 
-The QuestDB sink was merged into
-[apache/iggy-connectors](https://github.com/apache/iggy-connectors) on
-1 December 2026 and isn't in a tagged release yet. `Dockerfile.iggy` builds
-the connectors runtime, the MQTT source and the QuestDB sink from commit
-`5c26e76`, and the Iggy server from the core commit those connectors pin,
-`b2be19a`. Once a release includes the sink, the official
-`apache/iggy` and `apache/iggy-connect` images will do, with the plugins
-added.
+The QuestDB sink first shipped in
+[apache/iggy-connectors](https://github.com/apache/iggy-connectors)
+`0.7.0-edge.1`, an edge release. The compose file runs two published images:
+
+- `apache/iggy-connect:0.7.0-edge.1`, the full connectors image, with every
+  plugin in `/usr/local/lib`. The `path` in each connector file points there.
+- `apache/iggy:0.10.1-edge.4`, the first server image built from the Iggy
+  core those connectors use. It listens on `127.0.0.1` by default, so the
+  compose file sets `IGGY_TCP_ADDRESS` and `IGGY_HTTP_ADDRESS` to
+  `0.0.0.0`, which lets the connectors reach it from their own container.
 
 ### Or a Python subscriber
 
@@ -185,17 +191,16 @@ acknowledgements, sent only after QuestDB has confirmed the flush that
 carried the message; and the table's DEDUP keys, for messages the broker
 sends twice.
 
-Acknowledging once per flush needs one more setting. Without it, Mosquitto
-sent the script at most 20 unacknowledged messages at a time, so with
-acknowledgements once a second it got about 20 messages a second. After a
-64-second restart, the backlog of 639 messages drained at that rate, and the
-script took about a minute to catch up with the live stream. The script now
-connects with an MQTT 5 Receive Maximum of 10,000, and the same restart
-drained within 6 seconds, even with Mosquitto's defaults.
+Acknowledging once per flush needs one more setting. By default, Mosquitto
+sends a client at most 20 unacknowledged messages at a time, so with
+acknowledgements once a second the script got about 20 messages a second.
+After a 67-second restart, the backlog of 674 messages drained at that rate,
+and the script took another 67 seconds to catch up with the live stream. The
+script now connects with an MQTT 5 Receive Maximum of 10,000, and the same
+restart caught up within 2 seconds, even with Mosquitto's defaults.
 `mosquitto.conf` also raises `max_inflight_messages` on the broker, which
 fixes the same stall for a client that doesn't set Receive Maximum: with
-it, such a client cleared the backlog of a 65-second restart within 6
-seconds.
+it, such a client caught up within 2 seconds after a 68-second restart.
 
 What the script doesn't give you: a log of the messages to replay into
 another table or a second consumer, and more than one process per
@@ -206,8 +211,8 @@ subscription without MQTT 5 shared subscriptions (`$share/group/topic`).
 While a subscriber with a persistent session is away, Mosquitto queues its
 QoS 1 messages, but only up to `max_queued_messages`, 1,000 by default. Past
 that, it drops new messages for that client without telling anyone. In our
-test, a subscriber that was away for 244 seconds came back to its first
-1,000 messages, then a 141-second hole. At the palletizer's ten messages a
+test, a subscriber that was away for 247 seconds came back to about its
+first 1,000 messages, then a 145-second hole. At the palletizer's ten messages a
 second, the default covers 100 seconds. That holds for Iggy's MQTT source as
 well as for the script: the broker's queue covers the time until a message
 reaches a consumer, and once it's in Iggy it's in a durable log.
@@ -255,23 +260,23 @@ it, they stay within about 100 ms of arrival.
 
 ## What we measured
 
-All on one laptop (Apple silicon, Docker Desktop), with every service in the
-compose file running.
+All on one laptop (Apple silicon, Docker Desktop), running this compose file
+as it is.
 
 | Test | Result |
 | --- | --- |
-| QuestDB stopped for 31 s, then started | No gaps in any table across the outage, every row distinct. Largest gap over 91 s: palletizer 104 ms, tending arm axis 1 position 110 ms, UR5e 10 ms. |
-| Iggy connectors runtime stopped for 121 s (about 1,200 messages) | Mosquitto kept the messages for the MQTT source's session. `palletizer` had 1,810 rows and 1,810 distinct timestamps over 181 s, largest gap 157 ms. |
-| Python subscriber away for 244 s, Mosquitto defaults | The first 1,000 messages came back, then a 141-second hole. |
-| Python subscriber away for 244 s, this example's `mosquitto.conf` | All 2,437 messages came back within 6 s, no gap, every row distinct. |
-| Python subscriber stopped for 64 s, Mosquitto defaults, no Receive Maximum | No gap, but the 639-message backlog drained at about 20 a second, and catching up took about a minute. |
-| The same, with Receive Maximum 10,000 | The backlog drained within 6 s. |
-| Stopped for 65 s, no Receive Maximum, this example's `mosquitto.conf` | The 647-message backlog drained within 6 s. |
+| QuestDB stopped for 32 s, then started | No gaps in any table across the outage, every row distinct. Over 92 s: palletizer 923 rows, largest gap 117 ms; tending arm axis 1 position 902 rows, largest gap 238 ms, 27 s before the outage, where the simulated controller updated late and the position values continue without a jump; UR5e 10,395 rows, largest gap 17 ms. |
+| Iggy connectors runtime stopped for 122 s (about 1,200 messages) | Mosquitto kept the messages for the MQTT source's session. `palletizer` had 2,065 rows and 2,065 distinct timestamps over 207 s, largest gap 123 ms. |
+| Python subscriber away for 247 s, Mosquitto defaults | About the first 1,000 messages came back, then a 145-second hole. |
+| Python subscriber away for 247 s, this example's `mosquitto.conf` | All 2,474 messages came back within 2 s, no gap, every row distinct. |
+| Python subscriber stopped for 67 s, Mosquitto defaults, no Receive Maximum | No gap, but the 674-message backlog drained at about 20 a second, and catching up took 67 s. |
+| The same, with Receive Maximum 10,000 | Caught up within 2 s, no gap. |
+| Stopped for 68 s, no Receive Maximum, this example's `mosquitto.conf` | Caught up within 2 s, no gap. |
 
 The adapters without a durable log, `opcua_ingest.py` and `rtde_ingest.py`,
 came through the QuestDB outage because the QuestDB client keeps unacknowledged
-rows and sends them again when the server is back. Add `sf_dir` to the connect
-string to keep them on disk across an adapter restart too.
+rows and sends them again when the server is back. Add `sf_dir` to the
+connection string to keep them on disk across an adapter restart too.
 
 ## Rates
 
@@ -281,5 +286,5 @@ string to keep them on disk across an adapter restart too.
 | Tending arm, OPC UA | about 126 (12 axis values at 10 Hz, 12 motor values at 1 Hz) | about 10.9 million |
 | UR5e, RTDE at 125 Hz | 125 | 10.8 million |
 
-Under emulation on Apple silicon the UR5e wrote about 116 rows a second,
+Under emulation on Apple silicon the UR5e wrote about 113 rows a second,
 because URSim's controller runs slower than real time.

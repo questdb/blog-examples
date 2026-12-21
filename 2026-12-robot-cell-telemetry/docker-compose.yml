@@ -15,13 +15,9 @@ x-app: &app
     dockerfile: Dockerfile
   restart: unless-stopped
 
-x-iggy-build: &iggy-build
-  context: .
-  dockerfile: Dockerfile.iggy
-
 services:
   questdb:
-    image: questdb/questdb:10.2.0
+    image: questdb/questdb:10.4.0
     container_name: robot-cell-questdb
     ports:
       - "9000:9000" # Web Console, REST and QWP
@@ -59,11 +55,10 @@ services:
       MQTT_BROKER: mosquitto
     depends_on: [mosquitto]
 
+  # Iggy's QuestDB sink first shipped in connectors 0.7.0-edge.1. This server
+  # image is the first one built from the Iggy core those connectors use.
   iggy:
-    image: robot-cell/iggy-server
-    build:
-      <<: *iggy-build
-      target: iggy-server
+    image: apache/iggy:0.10.1-edge.4
     container_name: robot-cell-iggy
     # Iggy uses io_uring, which needs these inside a container.
     cap_add: [SYS_NICE]
@@ -74,6 +69,9 @@ services:
       IGGY_ROOT_USERNAME: iggy
       IGGY_ROOT_PASSWORD: iggy
       IGGY_NODE_ADVERTISED_ADDRESS: iggy
+      # Listen on every interface, so other containers can connect.
+      IGGY_TCP_ADDRESS: 0.0.0.0:8090
+      IGGY_HTTP_ADDRESS: 0.0.0.0:3000
     ports:
       - "3000:3000" # HTTP API
       - "8090:8090" # TCP
@@ -81,11 +79,9 @@ services:
       - iggy-data:/local_data
     restart: unless-stopped
 
+  # The full connectors image, with every plugin in /usr/local/lib.
   iggy-connect:
-    image: robot-cell/iggy-connect
-    build:
-      <<: *iggy-build
-      target: iggy-connect
+    image: apache/iggy-connect:0.7.0-edge.1
     container_name: robot-cell-iggy-connect
     environment:
       IGGY_CONNECTORS_CONFIG_PATH: /app/connectors.toml

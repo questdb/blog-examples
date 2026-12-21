@@ -6,7 +6,7 @@ key = "questdb_cell"
 enabled = true
 version = 1
 name = "QuestDB sink, robot cell"
-path = "/plugins/libiggy_connector_questdb_sink"
+path = "/usr/local/lib/libiggy_connector_questdb_sink"
 
 [[streams]]
 stream = "cell"
