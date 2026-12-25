@@ -1,0 +1,8 @@
+{
+  "daqstore": {
+    "type": "QuestDB",
+    "host": "questdb",
+    "configurationString": "http::addr=questdb:9000;",
+    "tableName": "scada_history"
+  }
+}

@@ -1,0 +1,96 @@
+[
+  {
+    "id": "tab_t101",
+    "type": "tab",
+    "label": "T-101 to QuestDB",
+    "disabled": false,
+    "info": "Polls the PLC over Modbus once a second and writes one row per second into t101_nodered, as InfluxDB line protocol over HTTP."
+  },
+  {
+    "id": "plc_client",
+    "type": "modbus-client",
+    "name": "OpenPLC",
+    "clienttype": "tcp",
+    "bufferCommands": true,
+    "stateLogEnabled": false,
+    "queueLogEnabled": false,
+    "failureLogEnabled": true,
+    "tcpHost": "openplc",
+    "tcpPort": "502",
+    "tcpType": "DEFAULT",
+    "serialPort": "/dev/ttyUSB",
+    "serialType": "RTU-BUFFERD",
+    "serialBaudrate": "9600",
+    "serialDatabits": "8",
+    "serialStopbits": "1",
+    "serialParity": "none",
+    "serialConnectionDelay": "100",
+    "serialAsciiResponseStartDelimiter": "0x3A",
+    "unit_id": "1",
+    "commandDelay": "1",
+    "clientTimeout": "1000",
+    "reconnectOnTimeout": true,
+    "reconnectTimeout": "2000",
+    "parallelUnitIdsAllowed": true,
+    "showErrors": false,
+    "showWarnings": true,
+    "showLogs": true
+  },
+  {
+    "id": "read_di", "type": "modbus-read", "z": "tab_t101", "name": "Discrete inputs",
+    "topic": "di", "showStatusActivities": false, "logIOActivities": false, "showErrors": true,
+    "showWarnings": true, "unitid": "1", "dataType": "Input", "adr": "0", "quantity": "3",
+    "rate": "1", "rateUnit": "s", "delayOnStart": false, "enableDeformedMessages": false,
+    "startDelayTime": "", "server": "plc_client", "useIOFile": false, "ioFile": "",
+    "useIOForPayload": false, "emptyMsgOnFail": false,
+    "x": 140, "y": 80, "wires": [["remember"], []]
+  },
+  {
+    "id": "read_ir", "type": "modbus-read", "z": "tab_t101", "name": "Input registers",
+    "topic": "ir", "showStatusActivities": false, "logIOActivities": false, "showErrors": true,
+    "showWarnings": true, "unitid": "1", "dataType": "InputRegister", "adr": "0", "quantity": "4",
+    "rate": "1", "rateUnit": "s", "delayOnStart": false, "enableDeformedMessages": false,
+    "startDelayTime": "", "server": "plc_client", "useIOFile": false, "ioFile": "",
+    "useIOForPayload": false, "emptyMsgOnFail": false,
+    "x": 140, "y": 140, "wires": [["remember"], []]
+  },
+  {
+    "id": "read_hr", "type": "modbus-read", "z": "tab_t101", "name": "Holding registers",
+    "topic": "hr", "showStatusActivities": false, "logIOActivities": false, "showErrors": true,
+    "showWarnings": true, "unitid": "1", "dataType": "HoldingRegister", "adr": "0", "quantity": "3",
+    "rate": "1", "rateUnit": "s", "delayOnStart": false, "enableDeformedMessages": false,
+    "startDelayTime": "", "server": "plc_client", "useIOFile": false, "ioFile": "",
+    "useIOForPayload": false, "emptyMsgOnFail": false,
+    "x": 150, "y": 200, "wires": [["remember"], []]
+  },
+  {
+    "id": "remember", "type": "function", "z": "tab_t101", "name": "Keep latest values",
+    "func": "flow.set(msg.topic, msg.payload);\nreturn null;",
+    "outputs": 0, "timeout": 0, "noerr": 0, "initialize": "", "finalize": "", "libs": [],
+    "x": 400, "y": 140, "wires": []
+  },
+  {
+    "id": "every_second", "type": "inject", "z": "tab_t101", "name": "Every second",
+    "props": [], "repeat": "1", "crontab": "", "once": true, "onceDelay": "3",
+    "topic": "", "x": 140, "y": 280, "wires": [["to_ilp"]]
+  },
+  {
+    "id": "to_ilp", "type": "function", "z": "tab_t101", "name": "Row as line protocol",
+    "func": "const di = flow.get('di'), ir = flow.get('ir'), hr = flow.get('hr');\nif (!di || !ir || !hr) return null;   // nothing read from the PLC yet\n\nconst b = (v) => (v ? 't' : 'f');\nconst fields = [\n  `level=${ir[0] / 10}`,\n  `inflow=${ir[1] / 10}`,\n  `outflow=${ir[2] / 10}`,\n  `motor_current=${ir[3] / 10}`,\n  `pump_running=${b(di[0])}`,\n  `pump_tripped=${b(di[1])}`,\n  `level_hh=${b(di[2])}`,\n  `state=${hr[0]}i`,\n  `alarm_word=${hr[1]}i`,\n  `pump_starts=${hr[2]}i`,\n];\nconst now = Date.now();\nconst line = `t101_nodered ${fields.join(',')} ${now}`;\n\n// BUFFER=off: send this row only; if QuestDB is down, the row is lost.\nif (env.get('BUFFER') === 'off') {\n  msg.payload = line;\n  msg.sent = 0;\n} else {\n  // Keep every row until QuestDB has accepted it, and send the backlog with\n  // the next row. The context store is on disk (settings.js), so the backlog\n  // survives a restart; DEDUP on the table drops rows sent twice.\n  const pending = flow.get('pending') || [];\n  pending.push(line);\n  if (pending.length > 86400) pending.splice(0, pending.length - 86400);  // cap: one day\n  flow.set('pending', pending);\n  msg.payload = pending.join('\\n');\n  msg.sent = pending.length;\n  msg.upTo = now;   // newest row in this batch\n}\nmsg.headers = { 'content-type': 'text/plain' };\nreturn msg;",
+    "outputs": 1, "timeout": 0, "noerr": 0, "initialize": "", "finalize": "", "libs": [],
+    "x": 360, "y": 280, "wires": [["write_questdb"]]
+  },
+  {
+    "id": "write_questdb", "type": "http request", "z": "tab_t101", "name": "POST to QuestDB",
+    "method": "POST", "ret": "txt", "paytoqs": "ignore",
+    "url": "http://questdb:9000/write?precision=ms", "tls": "", "persist": false,
+    "proxy": "", "insecureHTTPParser": false, "authType": "", "senderr": false, "headers": [],
+    "x": 580, "y": 280, "wires": [["check"]]
+  },
+  {
+    "id": "check", "type": "function", "z": "tab_t101", "name": "Count and report",
+    "func": "if (msg.statusCode === 204) {\n  if (msg.sent > 1) node.log(`sent a backlog of ${msg.sent} rows`);\n  if (msg.upTo) {\n    // Drop what QuestDB accepted, by timestamp: rows added since stay\n    // queued, even if another write is still in flight.\n    const pending = (flow.get('pending') || []).filter(\n      (l) => Number(l.slice(l.lastIndexOf(' ') + 1)) > msg.upTo);\n    flow.set('pending', pending);\n  }\n  const n = (context.get('ok') || 0) + 1;\n  context.set('ok', n);\n  if (n % 60 === 0) node.log(`${n} writes accepted`);\n} else {\n  node.warn(`write failed: ${msg.statusCode || ''} ${msg.payload}`);\n}\nreturn null;",
+    "outputs": 0, "timeout": 0, "noerr": 0, "initialize": "", "finalize": "", "libs": [],
+    "x": 780, "y": 280, "wires": []
+  }
+]

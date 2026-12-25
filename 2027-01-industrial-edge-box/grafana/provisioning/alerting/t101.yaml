@@ -1,0 +1,78 @@
+# Alerts on the history, the kind a SCADA alarm cannot raise: a trend over
+# minutes, and history that has stopped arriving.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: T-101 historian
+    folder: Edge box
+    interval: 1m
+    rules:
+      - uid: p101-current-trend
+        title: P-101 running current high
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            P-101 has drawn {{ $values.B }} A on average over the last 15 minutes
+            of running. New, it draws about 18 A at the same flow: check the
+            bearings before it trips.
+        labels:
+          equipment: P-101
+        data:
+          - refId: A
+            datasourceUid: questdb
+            relativeTimeRange: {from: 900, to: 0}
+            model:
+              refId: A
+              format: 1
+              rawSql: >-
+                SELECT avg(number_value) AS amps FROM scada_history
+                WHERE $__timeFilter(timestamp) AND tag_name = 'motor_current'
+                AND number_value >= 5 AND number_value <= 35
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [21]}
+
+      - uid: t101-history-stalled
+        title: No history from T-101
+        condition: C
+        for: 1m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: >-
+            No T-101 values reached QuestDB in the last 2 minutes. The SCADA
+            screen may still look fine: check FUXA and its connection to QuestDB.
+        labels:
+          equipment: T-101
+        data:
+          - refId: A
+            datasourceUid: questdb
+            relativeTimeRange: {from: 120, to: 0}
+            model:
+              refId: A
+              format: 1
+              rawSql: >-
+                SELECT count() AS rows FROM scada_history
+                WHERE $__timeFilter(timestamp)
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: lt, params: [1]}

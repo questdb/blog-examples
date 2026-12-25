@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: QuestDB
+    uid: questdb
+    type: questdb-questdb-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      server: questdb          # hostname only; the port goes below
+      port: 8812
+      username: admin
+      tlsMode: disable
+      timeout: "120"
+      queryTimeout: "60"
+    secureJsonData:
+      password: quest
